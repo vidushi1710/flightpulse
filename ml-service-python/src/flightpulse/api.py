@@ -17,8 +17,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 MODEL_FILE = PROJECT_ROOT / "models" / "flightpulse_lightgbm.pkl"
 ROUTE_FILE = PROJECT_ROOT / "data" / "processed" / "route_distances.json"
+WHITELIST_FILE = PROJECT_ROOT / "data" / "processed" / "historical_route_whitelist.json"
 
-for file_path in [MODEL_FILE, ROUTE_FILE]:
+for file_path in [MODEL_FILE, ROUTE_FILE, WHITELIST_FILE]:
     if not file_path.exists():
         raise FileNotFoundError(f"Required file not found: {file_path}")
 
@@ -26,6 +27,14 @@ model = joblib.load(MODEL_FILE)
 
 with open(ROUTE_FILE, "r") as file:
     ROUTE_DISTANCES = json.load(file)
+
+with open(WHITELIST_FILE, "r") as file:
+    historical_routes = json.load(file)
+
+HISTORICAL_ROUTE_WHITELIST = {
+    (str(r["origin"]).upper(), str(r["destination"]).upper(), str(r["airline"]).upper())
+    for r in historical_routes
+}
 
 CLASSIFICATION_THRESHOLD = 0.14
 
@@ -186,6 +195,17 @@ def normalize_live_flight(flight):
             "reasons": missing,
         }
 
+    route_key_whitelist = (origin, destination, airline_code)
+    if route_key_whitelist not in HISTORICAL_ROUTE_WHITELIST:
+        return {
+            "flight_number": flight_number,
+            "airline": airline_code,
+            "origin": origin,
+            "destination": destination,
+            "status": "historical_route_unsupported",
+            "reasons": ["This airline-route combination was not found in the historical training dataset."],
+        }
+
     route_key = f"{origin}|{destination}"
     distance = ROUTE_DISTANCES.get(route_key)
 
@@ -288,14 +308,17 @@ def live_flights(
         flights = fetch_live_flights(departure_airport, limit)
         unique_flights = deduplicate_live_flights(flights)
 
-        results = [
+        normalized_results = [
             normalize_live_flight(flight)
             for flight in unique_flights
         ]
 
-        predicted_count = sum(
-            1 for flight in results if flight["status"] == "predicted"
-        )
+        results = [
+            flight for flight in normalized_results
+            if flight["status"] == "predicted"
+        ]
+
+        predicted_count = len(results)
 
         return {
             "source": "Aviationstack",

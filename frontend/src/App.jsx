@@ -6,16 +6,22 @@ import Home from "./pages/Home";
 import PredictDelay from "./pages/PredictDelay";
 import LiveFlights from "./pages/LiveFlights";
 import FlightHistory from "./pages/FlightHistory";
+import usePrediction from "./hooks/usePrediction";
+import useLiveFlights from "./hooks/useLiveFlights";
+import useAirports from "./hooks/useAirports";
 import { checkHealth } from "./services/api";
 import { routeDistance } from "./utils/geo";
+import { modelFieldsFromDate, toISODate } from "./utils/dates";
 import "./App.css";
 
 const HISTORY_KEY = "flightpulse-history";
 const CURSOR_KEY = "flightpulse-plane-cursor";
 
+const today = toISODate(new Date());
+
 const initialForm = {
-  MONTH: 11,
-  DAY_OF_WEEK: 3,
+  DATE: today,
+  ...modelFieldsFromDate(today),
   DEP_HOUR: 8,
   ARR_HOUR: 11,
   DISTANCE: routeDistance("ATL", "JFK") ?? 760,
@@ -35,15 +41,21 @@ function loadHistory() {
 function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const isHome = location.pathname === "/";
 
   const [form, setForm] = useState(initialForm);
-  const [route, setRoute] = useState({ origin: "", destination: "" });
   const [history, setHistory] = useState(loadHistory);
   const [apiStatus, setApiStatus] = useState("checking");
   const [planeCursor, setPlaneCursor] = useState(
     () => localStorage.getItem(CURSOR_KEY) !== "off"
   );
+
+  const addHistory = useCallback(entry => {
+    setHistory(previous => [entry, ...previous].slice(0, 30));
+  }, []);
+
+  const prediction = usePrediction(addHistory);
+  const live = useLiveFlights("ATL");
+  const airportList = useAirports();
 
   const recheckApi = useCallback(async () => {
     setApiStatus("checking");
@@ -53,6 +65,16 @@ function Shell() {
   useEffect(() => {
     recheckApi();
   }, [recheckApi]);
+  // Keep the route distance filled in for any route whose airports have coordinates,
+// including airports that only become known once the backend list has loaded.
+useEffect(() => {
+  const miles = routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT);
+  if (miles) {
+    setForm(previous =>
+      previous.DISTANCE === miles ? previous : { ...previous, DISTANCE: miles }
+    );
+  }
+}, [form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT, airportList.airports]);
 
   useEffect(() => {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
@@ -66,64 +88,75 @@ function Shell() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
+  // Changing the date also updates the month and weekday the model needs.
   function updateForm(key, value) {
-    setForm(previous => ({ ...previous, [key]: value }));
+    setForm(previous =>
+      key === "DATE"
+        ? { ...previous, DATE: value, ...modelFieldsFromDate(value) }
+        : { ...previous, [key]: value }
+    );
   }
 
-  // Put a route into the prediction form, filling in the estimated distance when known.
-  function applyRoute(origin, destination) {
+  // Set the route and fill in the estimated distance when both airports are known.
+  function changeRoute(origin, destination) {
     const miles = routeDistance(origin, destination);
     setForm(previous => ({
       ...previous,
       ORIGIN_AIRPORT: origin,
       DESTINATION_AIRPORT: destination,
-      ...(miles ? { DISTANCE: miles } : {})
+      DISTANCE: miles ?? (origin && destination ? "" : previous.DISTANCE)
     }));
   }
 
-  function changeMapRoute(origin, destination) {
-    setRoute({ origin, destination });
-    if (origin && destination) applyRoute(origin, destination);
-  }
-
-  function selectRouteFromFlights(origin, destination) {
-    applyRoute(origin, destination);
+  function selectFlight(flight) {
+    changeRoute(
+      flight.ORIGIN_AIRPORT || flight.origin || live.airport,
+      flight.DESTINATION_AIRPORT || flight.destination || ""
+    );
     navigate("/predict");
-  }
-
-  function addHistory(entry) {
-    setHistory(previous => [entry, ...previous].slice(0, 30));
   }
 
   return (
     <div className="app">
       <Navbar
-        dark={isHome}
+        dark
         apiStatus={apiStatus}
         onRecheck={recheckApi}
         planeCursor={planeCursor}
         onTogglePlaneCursor={() => setPlaneCursor(value => !value)}
       />
 
-      <main className={isHome ? "main-home" : "main-page"}>
+      <main>
         <Routes>
           <Route
             path="/"
             element={
               <Home
-                origin={route.origin}
-                destination={route.destination}
-                onRouteChange={changeMapRoute}
+                form={form}
+                onFormChange={updateForm}
+                onRouteChange={changeRoute}
+                prediction={prediction}
+                live={live}
+                history={history}
+                apiStatus={apiStatus}
+                onSelectFlight={selectFlight}
               />
             }
           />
           <Route
             path="/predict"
-            element={<PredictDelay form={form} onFormChange={updateForm} onSaved={addHistory} />}
+            element={
+              <PredictDelay
+                form={form}
+                onFormChange={updateForm}
+                onRouteChange={changeRoute}
+                prediction={prediction}
+              />
+            }
           />
           <Route
             path="/flights"
-            element={<LiveFlights onSelectRoute={selectRouteFromFlights} />}
+            element={<LiveFlights live={live} onSelectFlight={selectFlight} />}
           />
           <Route
             path="/history"
@@ -133,12 +166,10 @@ function Shell() {
         </Routes>
       </main>
 
-      {!isHome && (
-        <footer className="footer">
-          <strong>FlightPulse</strong>
-          <span>© 2026 FlightPulse · Academic project</span>
-        </footer>
-      )}
+      <footer className="footer">
+        <strong>FlightPulse</strong>
+        <span>© 2026 FlightPulse · Academic project · Estimates are experimental</span>
+      </footer>
 
       <PlaneCursor enabled={planeCursor} />
     </div>

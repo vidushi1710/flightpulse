@@ -15,6 +15,15 @@ const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+// Leave room for the title above and the search card below the map.
+function fitOptions() {
+  const compact = window.innerWidth <= 720;
+  return {
+    paddingTopLeft: [40, compact ? 90 : 130],
+    paddingBottomRight: [40, compact ? 50 : 360]
+  };
+}
+
 export default function FlightMap({ origin, destination, onSelect }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -31,6 +40,7 @@ export default function FlightMap({ origin, destination, onSelect }) {
     const map = L.map(containerRef.current, {
       zoomControl: false,
       worldCopyJump: true,
+      zoomSnap: 0.25,
       minZoom: 2
     });
 
@@ -47,9 +57,10 @@ export default function FlightMap({ origin, destination, onSelect }) {
       map.invalidateSize();
       const size = map.getSize();
       if (size.x > 0 && size.y > 0) {
-        map.fitBounds(L.latLngBounds(AIRPORTS.map(a => [a.lat, a.lng])), {
-          padding: [60, 60]
-        });
+        map.fitBounds(
+          L.latLngBounds(AIRPORTS.map(a => [a.lat, a.lng])),
+          fitOptions()
+        );
       }
     });
 
@@ -125,11 +136,7 @@ export default function FlightMap({ origin, destination, onSelect }) {
 
     const size = map.getSize();
     if (size.x > 0 && size.y > 0) {
-      map.fitBounds(L.latLngBounds(points), {
-        paddingTopLeft: [window.innerWidth > 900 ? 380 : 40, 150],
-        paddingBottomRight: [60, 70],
-        maxZoom: 6
-      });
+      map.fitBounds(L.latLngBounds(points), { ...fitOptions(), maxZoom: 6 });
     }
 
     const plane = L.marker(points[0], {

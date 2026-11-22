@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import PlaneIcon from "./PlaneIcon";
 
 const INTERACTIVE =
-  "a, button, [role='button'], label, .leaflet-marker-icon, .leaflet-interactive";
-const TEXT_FIELDS = "input, textarea, select";
+  "a, button, select, [role='button'], [role='option'], label, .pick-field, .leaflet-marker-icon, .leaflet-interactive";
+const TEXT_FIELDS = "input, textarea";
 
 function shortestAngle(from, to) {
   let diff = (to - from) % (Math.PI * 2);

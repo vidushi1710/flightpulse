@@ -1,100 +1,76 @@
-import { useState } from "react";
-import { Search, RefreshCw, ChevronRight } from "lucide-react";
-import { fetchLiveFlights } from "../services/api";
-import { show } from "../utils/format";
+import { Search, RefreshCw } from "lucide-react";
+import AirportSelect from "../components/AirportSelect";
+import FlightTable from "../components/FlightTable";
+import PageHero from "../components/PageHero";
+import useAirports from "../hooks/useAirports";
 
-export default function LiveFlights({ onSelectRoute }) {
-  const [airport, setAirport] = useState("ATL");
-  const [flights, setFlights] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  async function load() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const records = await fetchLiveFlights(airport);
-      setFlights(records);
-      if (!records.length) setError("No flights were returned for this airport.");
-    } catch (err) {
-      setFlights([]);
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function selectFlight(flight) {
-    onSelectRoute(
-      flight.ORIGIN_AIRPORT || flight.origin || airport,
-      flight.DESTINATION_AIRPORT || flight.destination || ""
-    );
-  }
+export default function LiveFlights({ live, onSelectFlight }) {
+  const { airports, skipped, source, status, message } = useAirports();
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <h1>Live flights</h1>
-        <p>
-          Flights returned by the connected aviation data service. Each search
-          uses part of the monthly request limit, so results load only when you
-          ask.
-        </p>
-      </header>
+    <>
+      <PageHero
+        title="Live flights"
+        subtitle="Flights returned by the connected aviation data service for an airport."
+        chip="Loads only when you ask · protects your monthly request limit"
+      />
 
-      <div className="search-row">
-        <label className="visually-hidden" htmlFor="airport">Airport code</label>
-        <input id="airport" value={airport} maxLength={4}
-          onChange={e => setAirport(e.target.value.toUpperCase())}
-          placeholder="Airport code, for example ATL" />
+      <div className="page-body">
+        <div className="page page-overlap">
+          <div className="panel">
+            <div className="search-row search-row-airports">
+              <label className="visually-hidden" htmlFor="live-airport">Airport</label>
+              <AirportSelect
+                id="live-airport"
+                airports={airports}
+                value={live.airport}
+                onChange={live.setAirport}
+                loading={status === "loading"}
+                allowCustomCode={source === "sample"}
+              />
 
-        <button className="button button-primary" onClick={load} disabled={loading}>
-          {flights.length ? <RefreshCw size={15} aria-hidden="true" /> : <Search size={15} aria-hidden="true" />}
-          {loading ? "Loading…" : flights.length ? "Refresh" : "Get flights"}
-        </button>
-      </div>
+              <button
+                className="button button-primary"
+                onClick={() => live.load()}
+                disabled={live.loading || !live.airport}
+              >
+                {live.flights.length ? (
+                  <RefreshCw size={15} aria-hidden="true" />
+                ) : (
+                  <Search size={15} aria-hidden="true" />
+                )}
+                {live.loading ? "Loading…" : live.flights.length ? "Refresh" : "Get flights"}
+              </button>
+            </div>
 
-      {error && <div className="message message-error" role="alert">{error}</div>}
-
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Airline / flight</th>
-              <th>Origin</th>
-              <th>Destination</th>
-              <th>Status</th>
-              <th><span className="visually-hidden">Action</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {flights.map((flight, index) => (
-              <tr key={flight.id || index}>
-                <td>{show(flight.AIRLINE || flight.airline || flight.flight_number)}</td>
-                <td>{show(flight.ORIGIN_AIRPORT || flight.origin)}</td>
-                <td>{show(flight.DESTINATION_AIRPORT || flight.destination)}</td>
-                <td>{show(flight.status || flight.flight_status)}</td>
-                <td className="cell-action">
-                  <button className="link-action" onClick={() => selectFlight(flight)}>
-                    Predict <ChevronRight size={14} aria-hidden="true" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {!flights.length && (
-              <tr>
-                <td colSpan="5" className="empty-state">
-                  Search an airport to see available flights.
-                </td>
-              </tr>
+            {source === "backend" && (
+              <p className="field-help">
+                {airports.length} supported airports. Choosing one does not load
+                flights; press the button when you are ready.
+                {skipped > 0 &&
+                  ` ${skipped} entries were left out (no valid 3-letter IATA code, or duplicates).`}
+              </p>
             )}
-          </tbody>
-        </table>
-      </div>
 
-      {flights.length > 0 && <p className="disclaimer">{flights.length} flights retrieved.</p>}
-    </div>
+            {source === "sample" && (
+              <div className="message message-warn" role="status">
+                {message} Showing a short sample list instead of every supported
+                airport. You can still type any 3-letter airport code.
+              </div>
+            )}
+
+            {live.error && (
+              <div className="message message-error" role="alert">{live.error}</div>
+            )}
+
+            <FlightTable flights={live.flights} onSelect={onSelectFlight} />
+
+            {live.flights.length > 0 && (
+              <p className="disclaimer">{live.flights.length} flights retrieved.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

@@ -22,17 +22,22 @@ export async function checkHealth() {
 }
 
 export async function predictFlight(form) {
+  // Send only the fields the backend expects, nothing extra from the UI.
+  const body = {
+    MONTH: Number(form.MONTH),
+    DAY_OF_WEEK: Number(form.DAY_OF_WEEK),
+    DEP_HOUR: Number(form.DEP_HOUR),
+    ARR_HOUR: Number(form.ARR_HOUR),
+    DISTANCE: Number(form.DISTANCE),
+    AIRLINE: form.AIRLINE,
+    ORIGIN_AIRPORT: form.ORIGIN_AIRPORT,
+    DESTINATION_AIRPORT: form.DESTINATION_AIRPORT
+  };
+
   const response = await send("/api/flights/predict", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ...form,
-      MONTH: Number(form.MONTH),
-      DAY_OF_WEEK: Number(form.DAY_OF_WEEK),
-      DEP_HOUR: Number(form.DEP_HOUR),
-      ARR_HOUR: Number(form.ARR_HOUR),
-      DISTANCE: Number(form.DISTANCE)
-    })
+    body: JSON.stringify(body)
   });
 
   if (!response.ok) {
@@ -55,4 +60,71 @@ export async function fetchLiveFlights(airport, limit = 20) {
 
   const data = await response.json();
   return Array.isArray(data) ? data : data.flights || data.data || [];
+}
+
+// Where the backend is expected to list the airports the model supports.
+// If your backend uses a different path, change this one line.
+const AIRPORTS_PATH = "/api/airports";
+
+function readText(value) {
+  return value === undefined || value === null ? "" : String(value).trim();
+}
+
+// First usable number among the given values, or null.
+function readNumber(min, max, ...values) {
+  for (const value of values) {
+    if (value === undefined || value === null || value === "") continue;
+    const number = Number(value);
+    if (Number.isFinite(number) && number >= min && number <= max) return number;
+  }
+  return null;
+}
+
+// Accepts a few common field names, but never invents an airport:
+// anything without a valid 3-letter IATA code is skipped and counted.
+function normalizeAirport(item) {
+  if (typeof item === "string") item = { code: item };
+  if (!item || typeof item !== "object") return null;
+
+  const code = readText(
+    item.code ?? item.iata ?? item.iata_code ?? item.IATA_CODE ?? item.airport_code
+  ).toUpperCase();
+
+  if (!/^[A-Z]{3}$/.test(code)) return null;
+
+  return {
+    code,
+    name: readText(item.name ?? item.airport ?? item.AIRPORT ?? item.airport_name),
+    city: readText(item.city ?? item.CITY),
+    state: readText(item.state ?? item.STATE),
+    lat: readNumber(-90, 90, item.latitude, item.LATITUDE, item.lat),
+    lng: readNumber(-180, 180, item.longitude, item.LONGITUDE, item.lng, item.lon)
+  };
+}
+
+export async function fetchSupportedAirports() {
+  const response = await send(AIRPORTS_PATH);
+
+  if (!response.ok) {
+    throw new Error("The backend does not provide an airport list yet.");
+  }
+
+  const data = await response.json();
+  const records = Array.isArray(data) ? data : data.airports || data.data || [];
+
+  const byCode = new Map();
+  records.forEach(record => {
+    const airport = normalizeAirport(record);
+    if (airport && !byCode.has(airport.code)) byCode.set(airport.code, airport);
+  });
+
+  const airports = [...byCode.values()].sort((a, b) =>
+    (a.name || a.code).localeCompare(b.name || b.code)
+  );
+
+  if (!airports.length) {
+    throw new Error("The backend returned no airports with a valid IATA code.");
+  }
+
+  return { airports, skipped: records.length - airports.length };
 }

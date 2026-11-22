@@ -39,10 +39,26 @@ export function distanceMiles(a, b) {
   return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 }
 
+// Coordinates for airports beyond the built-in list, filled in from the backend's
+// airport list when it provides latitude and longitude.
+const extraCoordinates = new Map();
+
+export function registerAirportCoordinates(airports) {
+  airports.forEach(airport => {
+    if (Number.isFinite(airport.lat) && Number.isFinite(airport.lng)) {
+      extraCoordinates.set(airport.code, {
+        code: airport.code,
+        lat: airport.lat,
+        lng: airport.lng
+      });
+    }
+  });
+}
+
 // Estimated distance between two airport codes, or null if either is unknown.
 export function routeDistance(originCode, destinationCode) {
-  const a = AIRPORT_BY_CODE[originCode];
-  const b = AIRPORT_BY_CODE[destinationCode];
+  const a = AIRPORT_BY_CODE[originCode] || extraCoordinates.get(originCode);
+  const b = AIRPORT_BY_CODE[destinationCode] || extraCoordinates.get(destinationCode);
   if (!a || !b || a.code === b.code) return null;
   return distanceMiles(a, b);
 }

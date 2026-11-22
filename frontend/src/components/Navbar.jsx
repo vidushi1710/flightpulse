@@ -8,7 +8,7 @@ const STATUS_LABELS = {
 };
 
 const links = [
-  { to: "/", label: "Map", end: true },
+  { to: "/", label: "Home", end: true },
   { to: "/predict", label: "Predict" },
   { to: "/flights", label: "Flights" },
   { to: "/history", label: "History" }
@@ -24,7 +24,7 @@ export default function Navbar({
   return (
     <nav className={`navbar ${dark ? "navbar-dark" : ""}`} aria-label="Main">
       <NavLink className="brand" to="/">
-        <Plane size={18} aria-hidden="true" />
+        <Plane size={26} aria-hidden="true" />
         FlightPulse
       </NavLink>
 

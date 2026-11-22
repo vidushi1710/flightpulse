@@ -1,98 +1,276 @@
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Activity, History, Plane, Radio, Search } from "lucide-react";
 import FlightMap from "../components/FlightMap";
-import { AIRPORTS, AIRPORT_BY_CODE, routeDistance } from "../utils/geo";
+import FlightTable from "../components/FlightTable";
+import PredictionResult from "../components/PredictionResult";
+import RiskBadge from "../components/RiskBadge";
+import SearchCard from "../components/SearchCard";
+import { AIRPORTS } from "../utils/geo";
 
-export default function Home({ origin, destination, onRouteChange }) {
+const API_LABELS = {
+  checking: "Checking…",
+  online: "Connected",
+  offline: "Offline"
+};
+
+export default function Home({
+  form,
+  onFormChange,
+  onRouteChange,
+  prediction,
+  live,
+  history,
+  apiStatus,
+  onSelectFlight
+}) {
   const navigate = useNavigate();
-  const from = AIRPORT_BY_CODE[origin];
-  const to = AIRPORT_BY_CODE[destination];
-  const miles = routeDistance(origin, destination);
+  const resultRef = useRef(null);
+  const liveRef = useRef(null);
+  const justRan = useRef(false);
 
-  // First click sets the origin, second sets the destination, third starts over.
-  function handleSelect(code) {
+  const origin = form.ORIGIN_AIRPORT;
+  const destination = form.DESTINATION_AIRPORT;
+
+  // First click sets the origin, second the destination, a third starts over.
+  function handleMapSelect(code) {
     if (!origin || destination) onRouteChange(code, "");
     else if (code === origin) onRouteChange("", "");
     else onRouteChange(origin, code);
   }
 
-  let hint = "Click an airport on the map, or use the menus below, to start a route.";
-  if (origin && !destination) hint = "Now choose a destination airport.";
+  function handlePredict() {
+    justRan.current = true;
+    prediction.run(form);
+  }
+
+  function handleLoadLive() {
+    live.load();
+    liveRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // After pressing Check delay risk, bring the result into view once it appears.
+  useEffect(() => {
+    if (justRan.current && resultRef.current) {
+      justRan.current = false;
+      resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [prediction.loading]);
+
+  const showResult = prediction.loading || prediction.result || prediction.error;
+
+  const features = [
+    {
+      icon: Activity,
+      title: "Delay prediction",
+      text: "Estimate the chance of delay for a route, date and time with a machine learning model.",
+      to: "/predict"
+    },
+    {
+      icon: Radio,
+      title: "Live flights",
+      text: "Browse the flights your aviation data service returns for an airport.",
+      to: "/flights"
+    },
+    {
+      icon: History,
+      title: "Flight history",
+      text: "Review the predictions you have checked. Stored in this browser for now.",
+      to: "/history"
+    }
+  ];
 
   return (
-    <div className="home">
-      <FlightMap origin={origin} destination={destination} onSelect={handleSelect} />
+    <div className="home-page">
+      <header className="hero">
+        <div className="hero-map">
+          <FlightMap origin={origin} destination={destination} onSelect={handleMapSelect} />
+        </div>
+        <div className="hero-shade" />
 
-      <section className="map-panel" aria-label="Route planner">
-        <h1>Where are you flying?</h1>
-        <p>{hint}</p>
-
-        <div className="panel-field">
-          <label htmlFor="map-origin">From</label>
-          <select
-            id="map-origin"
-            value={origin}
-            onChange={e =>
-              onRouteChange(e.target.value, e.target.value === destination ? "" : destination)
-            }
-          >
-            <option value="">Select airport</option>
-            {AIRPORTS.map(a => (
-              <option key={a.code} value={a.code}>
-                {a.code} · {a.name}
-              </option>
-            ))}
-          </select>
+        <div className="hero-title">
+          <h1>Know your flight’s delay risk before you go.</h1>
+          <p>Click two airports on the map, or use the search below.</p>
         </div>
 
-        <div className="panel-field">
-          <label htmlFor="map-destination">To</label>
-          <select
-            id="map-destination"
-            value={destination}
-            onChange={e => onRouteChange(origin, e.target.value)}
-          >
-            <option value="">Select airport</option>
-            {AIRPORTS.filter(a => a.code !== origin).map(a => (
-              <option key={a.code} value={a.code}>
-                {a.code} · {a.name}
-              </option>
-            ))}
-          </select>
+        <div className="hero-content">
+          <SearchCard
+            form={form}
+            onFormChange={onFormChange}
+            onRouteChange={onRouteChange}
+            onPredict={handlePredict}
+            predicting={prediction.loading}
+            liveAirport={live.airport}
+            onLiveAirportChange={live.setAirport}
+            onLoadLive={handleLoadLive}
+            liveLoading={live.loading}
+            historyCount={history.length}
+            onOpenHistory={() => navigate("/history")}
+          />
         </div>
+      </header>
 
-        {from && to && (
-          <div className="route-summary">
-            <div className="route-codes">
-              {from.code} <span aria-hidden="true">→</span> {to.code}
+      <div className="home-body">
+        {showResult && (
+          <section className="home-section" ref={resultRef}>
+            <h2 className="section-title">Your delay estimate</h2>
+            <div className="split">
+              <PredictionResult prediction={prediction} />
+              <div className="panel note-panel">
+                <h3>About this estimate</h3>
+                <p>
+                  It comes from a model trained on 2015 US flight records, so it
+                  describes how similar flights behaved then. It is experimental
+                  and is not a live status or an operational forecast.
+                </p>
+                <p>
+                  Check your airline for the current status of your flight.
+                </p>
+              </div>
             </div>
-            <div className="route-distance">
-              About {miles} miles, estimated from airport coordinates
-            </div>
+          </section>
+        )}
 
-            <div className="panel-actions">
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => navigate("/predict")}
-              >
-                Check delay risk
-              </button>
-              <button
-                type="button"
-                className="link-action link-light"
-                onClick={() => onRouteChange("", "")}
-              >
-                Clear
-              </button>
+        <section className="home-section">
+          <div className="stat-grid">
+            <div className="stat">
+              <span className="stat-label">Backend</span>
+              <span className="stat-value">
+                <span className={`status-dot-inline ${apiStatus}`} aria-hidden="true" />
+                {API_LABELS[apiStatus]}
+              </span>
+              <span className="stat-sub">Spring Boot on port 8080</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Airports on the map</span>
+              <span className="stat-value">{AIRPORTS.length}</span>
+              <span className="stat-sub">Fixed sample list of US airports</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Predictions checked</span>
+              <span className="stat-value">{history.length}</span>
+              <span className="stat-sub">Saved in this browser</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Model training data</span>
+              <span className="stat-value">2015</span>
+              <span className="stat-sub">US DOT flight delay records</span>
             </div>
           </div>
-        )}
-      </section>
+        </section>
 
-      <p className="map-note">
-        Airports are a fixed sample list. The moving plane previews your chosen
-        route; it is not a live flight.
-      </p>
+        <section className="home-section" ref={liveRef}>
+          <h2 className="section-title">Live flights</h2>
+          <p className="section-sub">
+            Flights returned by the connected aviation data service. Missing
+            details show as Unavailable.
+          </p>
+
+          <div className="panel">
+            <div className="panel-toolbar">
+              <label className="visually-hidden" htmlFor="home-airport">Airport code</label>
+              <input
+                id="home-airport"
+                value={live.airport}
+                maxLength={4}
+                placeholder="Airport code"
+                onChange={event => live.setAirport(event.target.value.toUpperCase())}
+              />
+              <button
+                className="button button-primary"
+                onClick={handleLoadLive}
+                disabled={live.loading}
+              >
+                <Search size={15} aria-hidden="true" />
+                {live.loading ? "Loading…" : live.flights.length ? "Refresh" : "Get flights"}
+              </button>
+              {live.flights.length > 0 && (
+                <Link className="inline-link" to="/flights">Open the full table</Link>
+              )}
+            </div>
+
+            {live.error && <div className="message message-error" role="alert">{live.error}</div>}
+
+            <FlightTable flights={live.flights} limit={6} onSelect={onSelectFlight} />
+          </div>
+        </section>
+
+        <section className="home-section">
+          <h2 className="section-title">Explore FlightPulse</h2>
+          <div className="feature-grid">
+            {features.map(feature => {
+              const Icon = feature.icon;
+              return (
+                <Link className="feature" to={feature.to} key={feature.title}>
+                  <span className="feature-icon"><Icon size={22} aria-hidden="true" /></span>
+                  <strong>{feature.title}</strong>
+                  <span>{feature.text}</span>
+                </Link>
+              );
+            })}
+
+            <button
+              type="button"
+              className="feature"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            >
+              <span className="feature-icon"><Plane size={22} aria-hidden="true" /></span>
+              <strong>Route map</strong>
+              <span>Pick airports on the map to set up a route and see its distance.</span>
+            </button>
+
+            <div className="feature feature-disabled">
+              <span className="feature-icon"><Search size={22} aria-hidden="true" /></span>
+              <strong>
+                Flight number search <span className="soon-badge">Needs backend</span>
+              </strong>
+              <span>Look up one flight by number. This needs a new backend endpoint.</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="home-section home-section-last">
+          <div className="split">
+            <div className="panel">
+              <h3 className="panel-title">Recent predictions</h3>
+              {history.length === 0 ? (
+                <p className="empty-state">No predictions yet.</p>
+              ) : (
+                <div className="history-list history-compact">
+                  {history.slice(0, 4).map(item => (
+                    <div className="history-item" key={item.id}>
+                      <div>
+                        <strong>{item.origin} to {item.destination}</strong>
+                        <small>{item.airline} · {item.date}</small>
+                      </div>
+                      <div className="history-result">
+                        <strong>{item.probability}%</strong>
+                        <RiskBadge level={item.risk} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {history.length > 0 && (
+                <Link className="inline-link panel-link" to="/history">View all history</Link>
+              )}
+            </div>
+
+            <div className="panel">
+              <h3 className="panel-title">How to read an estimate</h3>
+              <ul className="risk-guide">
+                <li><RiskBadge level="Low" /><span>The model sees a smaller chance of delay.</span></li>
+                <li><RiskBadge level="Medium" /><span>The chance of delay is noticeable.</span></li>
+                <li><RiskBadge level="High" /><span>The model sees a larger chance of delay.</span></li>
+              </ul>
+              <p className="disclaimer">
+                Estimates are experimental and based on 2015 data. They are not
+                live flight status.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
