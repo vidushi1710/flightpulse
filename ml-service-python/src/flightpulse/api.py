@@ -272,6 +272,19 @@ def root():
     }
 
 
+
+
+@app.get("/airports")
+def get_supported_airports():
+    airports = sorted(
+        code.upper() for code in AIRPORT_CODES
+        if len(code) == 3 and code.isalpha()
+    )
+    return {
+        "airports": [{"code": code} for code in airports],
+        "total": len(airports)
+    }
+
 @app.get("/health")
 def health_check():
     return {
