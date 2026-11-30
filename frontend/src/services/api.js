@@ -128,3 +128,15 @@ export async function fetchSupportedAirports() {
 
   return { airports, skipped: records.length - airports.length };
 }
+
+export async function fetchPredictionHistory() {
+  const response = await send("/api/flights/history");
+  if (!response.ok) throw new Error("Unable to load prediction history.");
+  return response.json();
+}
+
+export async function clearPredictionHistory() {
+  const response = await send("/api/flights/history", { method: "DELETE" });
+  if (!response.ok) throw new Error("Unable to clear prediction history.");
+  return response.json();
+}

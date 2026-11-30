@@ -205,17 +205,10 @@ export default function PredictForm({
             Route distance: <b>about {miles} miles</b>, estimated from airport coordinates.
           </span>
         ) : origin && destination ? (
-          <label className="distance-label">
-            Route distance (miles)
-            <input
-              className="distance-input"
-              type="number"
-              min="1"
-              required
-              value={form.DISTANCE}
-              onChange={event => onFormChange("DISTANCE", event.target.value)}
-            />
-          </label>
+          <span className="distance-missing">
+            Distance isn’t available for {origin} to {destination} yet, so a
+            prediction can’t be made. Try airports from the list.
+          </span>
         ) : (
           <span>Choose two airports to set the route.</span>
         )}
@@ -225,7 +218,10 @@ export default function PredictForm({
         </span>
       </div>
 
-      <button className="search-submit" disabled={loading}>
+      <button
+        className="search-submit"
+        disabled={loading || Boolean(origin && destination && !miles)}
+      >
         {loading ? "Calculating…" : "Check delay risk"}
       </button>
     </form>

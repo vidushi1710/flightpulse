@@ -1593,3 +1593,7 @@ td.empty-state {
   color: var(--medium-ink);
   background: var(--medium-bg);
 }
+
+.distance-missing {
+  color: var(--high-ink);
+}

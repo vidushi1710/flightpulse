@@ -22,6 +22,25 @@ public class PythonMlService {
                 .build();
     }
 
+    public Map<String, Object> getAirports() {
+        try {
+            return restClient.get()
+                    .uri("/airports")
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+        } catch (RestClientResponseException ex) {
+            throw new ResponseStatusException(
+                    ex.getStatusCode().is4xxClientError()
+                            ? ex.getStatusCode()
+                            : HttpStatus.BAD_GATEWAY,
+                    "Python ML service returned an error.");
+        } catch (Exception ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Python ML service is unavailable.");
+        }
+    }
+
     public Map<String, Object> getLiveFlights(String airport, int limit) {
         try {
             return restClient.get()
@@ -37,13 +56,11 @@ public class PythonMlService {
                     ex.getStatusCode().is4xxClientError()
                             ? ex.getStatusCode()
                             : HttpStatus.BAD_GATEWAY,
-                    "Python ML service returned an error."
-            );
+                    "Python ML service returned an error.");
         } catch (Exception ex) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "Python ML service is unavailable."
-            );
+                    "Python ML service is unavailable.");
         }
     }
 
@@ -59,13 +76,11 @@ public class PythonMlService {
                     ex.getStatusCode().is4xxClientError()
                             ? ex.getStatusCode()
                             : HttpStatus.BAD_GATEWAY,
-                    "Python ML service returned an error."
-            );
+                    "Python ML service returned an error.");
         } catch (Exception ex) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "Python ML service is unavailable."
-            );
+                    "Python ML service is unavailable.");
         }
     }
 }

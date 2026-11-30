@@ -19,6 +19,7 @@ export default function Home({
   onFormChange,
   onRouteChange,
   prediction,
+  onPredict,
   live,
   history,
   apiStatus,
@@ -41,7 +42,7 @@ export default function Home({
 
   function handlePredict() {
     justRan.current = true;
-    prediction.run(form);
+    onPredict();
   }
 
   function handleLoadLive() {

@@ -41,7 +41,26 @@ export function distanceMiles(a, b) {
 
 // Coordinates for airports beyond the built-in list, filled in from the backend's
 // airport list when it provides latitude and longitude.
-const extraCoordinates = new Map();
+const extraCoordinates = new Map(
+  Object.entries({
+    // Approximate public coordinates for other well-known US airports. They are used
+    // only to estimate route distance, and the backend's list overrides them.
+    ABQ: [35.0402, -106.6092], ANC: [61.1744, -149.9961], AUS: [30.1945, -97.6699],
+    BDL: [41.9389, -72.6832], BNA: [36.1245, -86.6782], BUR: [34.2007, -118.359],
+    BWI: [39.1754, -76.6683], CLE: [41.4117, -81.8499], CMH: [39.998, -82.8919],
+    CVG: [39.0488, -84.6678], DAL: [32.8471, -96.8518], DCA: [38.8512, -77.0402],
+    FLL: [26.0726, -80.1527], HNL: [21.3187, -157.9224], HOU: [29.6454, -95.2789],
+    IAD: [38.9445, -77.4558], IND: [39.7173, -86.2944], JAX: [30.4941, -81.6879],
+    LGA: [40.7769, -73.874], MCI: [39.2976, -94.7139], MDW: [41.7868, -87.7522],
+    MKE: [42.9472, -87.8966], MSY: [29.9934, -90.258], OAK: [37.7213, -122.2208],
+    OGG: [20.8986, -156.4305], OMA: [41.3032, -95.8941], ONT: [34.056, -117.6012],
+    PBI: [26.6832, -80.0956], PDX: [45.5887, -122.5975], PHL: [39.8744, -75.2424],
+    PIT: [40.4915, -80.2329], RDU: [35.8776, -78.7875], RSW: [26.5362, -81.7552],
+    SAN: [32.7336, -117.1897], SAT: [29.5337, -98.4698], SJC: [37.3626, -121.929],
+    SJU: [18.4394, -66.0018], SLC: [40.7884, -111.9778], SMF: [38.6954, -121.5908],
+    SNA: [33.6757, -117.8682], STL: [38.7487, -90.3664], TPA: [27.9755, -82.5332]
+  }).map(([code, [lat, lng]]) => [code, { code, lat, lng }])
+);
 
 export function registerAirportCoordinates(airports) {
   airports.forEach(airport => {

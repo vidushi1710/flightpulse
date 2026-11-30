@@ -9,7 +9,7 @@ export default function FlightHistory({ history, onClear }) {
       <PageHero
         title="Flight history"
         subtitle="The delay predictions you have checked."
-        chip="Saved in this browser only, not in the database yet"
+        chip="Prediction history saved in PostgreSQL"
       />
 
       <div className="page-body">

@@ -9,7 +9,7 @@ import FlightHistory from "./pages/FlightHistory";
 import usePrediction from "./hooks/usePrediction";
 import useLiveFlights from "./hooks/useLiveFlights";
 import useAirports from "./hooks/useAirports";
-import { checkHealth } from "./services/api";
+import { checkHealth, fetchPredictionHistory, clearPredictionHistory } from "./services/api";
 import { routeDistance } from "./utils/geo";
 import { modelFieldsFromDate, toISODate } from "./utils/dates";
 import "./App.css";
@@ -43,14 +43,19 @@ function Shell() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState(initialForm);
-  const [history, setHistory] = useState(loadHistory);
+  const [history, setHistory] = useState([]);
   const [apiStatus, setApiStatus] = useState("checking");
   const [planeCursor, setPlaneCursor] = useState(
     () => localStorage.getItem(CURSOR_KEY) !== "off"
   );
 
-  const addHistory = useCallback(entry => {
-    setHistory(previous => [entry, ...previous].slice(0, 30));
+  const addHistory = useCallback(async () => {
+    try {
+      const records = await fetchPredictionHistory();
+      setHistory(records);
+    } catch (error) {
+      console.error("Could not refresh database history:", error);
+    }
   }, []);
 
   const prediction = usePrediction(addHistory);
@@ -64,21 +69,19 @@ function Shell() {
 
   useEffect(() => {
     recheckApi();
-  }, [recheckApi]);
-  // Keep the route distance filled in for any route whose airports have coordinates,
-// including airports that only become known once the backend list has loaded.
-useEffect(() => {
-  const miles = routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT);
-  if (miles) {
-    setForm(previous =>
-      previous.DISTANCE === miles ? previous : { ...previous, DISTANCE: miles }
-    );
-  }
-}, [form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT, airportList.airports]);
+    addHistory();
+  }, [recheckApi, addHistory]);
 
+  // Keep the route distance filled in for any route whose airports have coordinates,
+  // including airports that only become known once the backend list has loaded.
   useEffect(() => {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-  }, [history]);
+    const miles = routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT);
+    if (miles) {
+      setForm(previous =>
+        previous.DISTANCE === miles ? previous : { ...previous, DISTANCE: miles }
+      );
+    }
+  }, [form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT, airportList.airports]);
 
   useEffect(() => {
     localStorage.setItem(CURSOR_KEY, planeCursor ? "on" : "off");
@@ -106,6 +109,13 @@ useEffect(() => {
       DESTINATION_AIRPORT: destination,
       DISTANCE: miles ?? (origin && destination ? "" : previous.DISTANCE)
     }));
+  }
+
+  // The distance always comes from the airports, never from a leftover value.
+  function runPrediction() {
+    const miles = routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT);
+    if (!miles) return;
+    prediction.run({ ...form, DISTANCE: miles });
   }
 
   function selectFlight(flight) {
@@ -136,6 +146,7 @@ useEffect(() => {
                 onFormChange={updateForm}
                 onRouteChange={changeRoute}
                 prediction={prediction}
+                onPredict={runPrediction}
                 live={live}
                 history={history}
                 apiStatus={apiStatus}
@@ -151,6 +162,7 @@ useEffect(() => {
                 onFormChange={updateForm}
                 onRouteChange={changeRoute}
                 prediction={prediction}
+                onPredict={runPrediction}
               />
             }
           />
@@ -160,7 +172,17 @@ useEffect(() => {
           />
           <Route
             path="/history"
-            element={<FlightHistory history={history} onClear={() => setHistory([])} />}
+            element={<FlightHistory
+              history={history}
+              onClear={async () => {
+                try {
+                  await clearPredictionHistory();
+                  setHistory([]);
+                } catch (error) {
+                  alert(error.message);
+                }
+              }}
+            />}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

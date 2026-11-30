@@ -3,7 +3,7 @@ import PageHero from "../components/PageHero";
 import PredictForm from "../components/PredictForm";
 import PredictionResult from "../components/PredictionResult";
 
-export default function PredictDelay({ form, onFormChange, onRouteChange, prediction }) {
+export default function PredictDelay({ form, onFormChange, onRouteChange, prediction, onPredict }) {
   return (
     <>
       <PageHero
@@ -20,7 +20,7 @@ export default function PredictDelay({ form, onFormChange, onRouteChange, predic
                 form={form}
                 onFormChange={onFormChange}
                 onRouteChange={onRouteChange}
-                onSubmit={() => prediction.run(form)}
+                onSubmit={onPredict}
                 loading={prediction.loading}
               />
             </div>
