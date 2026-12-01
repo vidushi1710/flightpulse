@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+requests
+pandas
+numpy
+scikit-learn
+joblib
+lightgbm
+psycopg2-binary
+pydantic
