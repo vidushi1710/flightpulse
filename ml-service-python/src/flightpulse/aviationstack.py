@@ -54,6 +54,9 @@ def fetch_future_flights(departure_airport, flight_date):
     except ValueError:
         result = {}
 
+    if not isinstance(result, dict):
+        raise RuntimeError("Aviationstack returned an invalid future schedule response.")
+
     if result.get("error"):
         error = result["error"]
         code = error.get("code", "") if isinstance(error, dict) else ""
@@ -75,9 +78,20 @@ def fetch_future_flights(departure_airport, flight_date):
         )
 
     if not response.ok:
+        if response.status_code in (401, 403):
+            raise RuntimeError(
+                "Aviationstack denied access to future flight schedules. "
+                "The /flightsFuture endpoint requires an eligible paid plan."
+            )
         raise RuntimeError(
             f"Aviationstack future schedule request failed (HTTP {response.status_code})."
         )
 
-    return result.get("data", [])
+    flights = result.get("data", [])
+    if flights is None:
+        return []
+    if not isinstance(flights, list):
+        raise RuntimeError("Aviationstack returned an unexpected future schedule format.")
+
+    return flights
 
