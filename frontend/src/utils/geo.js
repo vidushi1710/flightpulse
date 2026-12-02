@@ -1,5 +1,6 @@
-// A fixed set of major US airports used as map pins.
-// The prediction form uses the supported airport list returned by /api/airports.
+// A fixed list of major US airports used for the map.
+// Coordinates are public geographic facts. This list is NOT the set of airports
+// the ML model supports; that needs a backend endpoint.
 export const AIRPORTS = [
   { code: "ATL", name: "Hartsfield–Jackson Atlanta", lat: 33.6407, lng: -84.4277 },
   { code: "BOS", name: "Boston Logan", lat: 42.3656, lng: -71.0096 },
