@@ -35,8 +35,7 @@ export default function PredictForm({
 
   const matchingFlights = useMemo(() => {
     if (!form.DATE) return [];
-    // The current API has no date parameter. Filter only the actual records
-    // already returned by the live endpoint and never fabricate a match.
+    // Match only records returned by the live or future schedule endpoint.
     return flights.filter(flight =>
       flight.origin === airport &&
       typeof flight.departure_local === "string" &&
@@ -140,13 +139,14 @@ export default function PredictForm({
             <p className="field-help">No flight is selected automatically. Choose a flight below to inspect its estimate.</p>
           )}
           {matchingFlights.map((flight, index) => {
-            const flightId = flight.flight_number || `${flight.origin}-${flight.destination}-${flight.departure_local}-${index}`;
+            const flightId = `${flight.flight_number || "unknown"}-${flight.origin}-${flight.destination}-${flight.departure_local || index}`;
             const active = selectedFlight === flight;
             return (
               <button
                 type="button"
                 key={flightId}
                 className={`available-flight ${active ? "selected" : ""}`}
+                aria-pressed={active}
                 onClick={() => onSelectFlight(flight)}
               >
                 <strong>{flight.flight_number || "Flight number unavailable"}</strong>
