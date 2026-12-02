@@ -140,7 +140,7 @@ export default function Home({
                 <span className={`status-dot-inline ${apiStatus}`} aria-hidden="true" />
                 {API_LABELS[apiStatus]}
               </span>
-              <span className="stat-sub">Spring Boot on port 8080</span>
+              <span className="stat-sub">Python FastAPI · Port 8080</span>
             </div>
             <div className="stat">
               <span className="stat-label">Airports on the map</span>
