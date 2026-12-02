@@ -83,7 +83,7 @@ function Shell() {
     setForm(previous => key === "DATE"
       ? { ...previous, DATE: value, ...modelFieldsFromDate(value) }
       : { ...previous, [key]: value });
-    if (key === "DATE") setSelectedFlight(null);
+    if (key === "DATE") chooseFlight(null);
   }
 
   function changeRoute(origin, destination) {
@@ -97,15 +97,29 @@ function Shell() {
     }));
   }
 
-  function loadFlightsForAirport(airport) {
-    setSelectedFlight(null);
+  function loadFlightsForAirport(airport, flightDate = form.DATE) {
+    chooseFlight(null);
+    prediction.clear();
     live.setAirport(airport);
-    live.load(airport);
+    live.load(airport, flightDate);
   }
 
   function chooseFlight(flight) {
     setSelectedFlight(flight);
-    if (!flight) return;
+    if (!flight) {
+      prediction.clear();
+      setForm(previous => ({
+        ...previous,
+        DEP_HOUR: 0,
+        ARR_HOUR: 0,
+        DISTANCE: "",
+        AIRLINE: "",
+        ORIGIN_AIRPORT: "",
+        DESTINATION_AIRPORT: ""
+      }));
+      return;
+    }
+    prediction.clear();
 
     const departureLocal = flight.departure_local;
     const arrivalLocal = flight.arrival_local;
