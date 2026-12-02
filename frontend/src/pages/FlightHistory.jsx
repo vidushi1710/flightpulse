@@ -8,8 +8,8 @@ export default function FlightHistory({ history, onClear }) {
     <>
       <PageHero
         title="Flight history"
-        subtitle="The delay predictions returned by the FlightPulse database."
-        chip="Stored in PostgreSQL"
+        subtitle="The 30 most recent delay predictions returned by the FlightPulse database."
+        chip="Stored in PostgreSQL · Latest 30 records"
       />
       <div className="page-body">
         <div className="page page-overlap">
