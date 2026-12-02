@@ -21,6 +21,31 @@ export async function checkHealth() {
   }
 }
 
+export async function predictRoute(form) {
+  const response = await send("/api/flights/predict-route", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      origin: form.ORIGIN_AIRPORT,
+      destination: form.DESTINATION_AIRPORT,
+      date: form.DATE
+    })
+  });
+
+  if (!response.ok) {
+    let message = "The route prediction service returned an error.";
+    try {
+      const body = await response.json();
+      if (typeof body.detail === "string") message = body.detail;
+    } catch {
+      // Keep the fallback message for non-JSON error responses.
+    }
+    throw new Error(message);
+  }
+
+  return response.json();
+}
+
 export async function predictFlight(form) {
   // Keep the existing FastAPI prediction contract unchanged.
   const body = {
@@ -63,29 +88,6 @@ export async function fetchLiveFlights(airport, limit = 20) {
 }
 
 
-
-export async function fetchFutureFlights(airport, date) {
-  const response = await send(
-    `/api/flights/future?airport=${encodeURIComponent(airport)}&date=${encodeURIComponent(date)}`
-  );
-
-  if (!response.ok) {
-    let message = "Unable to retrieve future flight schedules.";
-    try {
-      const body = await response.json();
-      if (typeof body.detail === "string") message = body.detail;
-    } catch {
-      // Keep the fallback message for non-JSON error responses.
-    }
-    throw new Error(message);
-  }
-
-  const data = await response.json();
-  return Array.isArray(data) ? data : data.flights || data.data || [];
-}
-
-// The existing live endpoint is airport-based. It does not accept a date.
-export const LIVE_FLIGHTS_SUPPORT_DATE_FILTER = false;
 
 // /api/airports is the supported-airport list used by the prediction model.
 const AIRPORTS_PATH = "/api/airports";
