@@ -20,8 +20,8 @@ const today = toISODate(new Date());
 const initialForm = {
   DATE: today,
   ...modelFieldsFromDate(today),
-  DEP_HOUR: 8,
-  ARR_HOUR: 11,
+  DEP_HOUR: 0,
+  ARR_HOUR: 0,
   DISTANCE: "",
   AIRLINE: "",
   ORIGIN_AIRPORT: "",
@@ -49,7 +49,7 @@ function Shell() {
   }, []);
 
   const prediction = usePrediction(addHistory);
-  const live = useLiveFlights("");
+  const live = useLiveFlights("JFK");
   const airportList = useAirports();
 
   const recheckApi = useCallback(async () => {
@@ -63,11 +63,13 @@ function Shell() {
   }, [recheckApi, addHistory]);
 
   useEffect(() => {
+    // Preserve the verified distance supplied with a selected live flight.
+    if (selectedFlight) return;
     const miles = routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT);
     if (miles) {
       setForm(previous => previous.DISTANCE === miles ? previous : { ...previous, DISTANCE: miles });
     }
-  }, [form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT, airportList.airports]);
+  }, [form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT, airportList.airports, selectedFlight]);
 
   useEffect(() => {
     localStorage.setItem(CURSOR_KEY, planeCursor ? "on" : "off");
@@ -86,6 +88,7 @@ function Shell() {
 
   function changeRoute(origin, destination) {
     const miles = routeDistance(origin, destination);
+    setSelectedFlight(null);
     setForm(previous => ({
       ...previous,
       ORIGIN_AIRPORT: origin,
@@ -101,34 +104,39 @@ function Shell() {
   }
 
   function chooseFlight(flight) {
-    if (!flight) {
-      setSelectedFlight(null);
-      return;
-    }
-    const origin = flight.origin || live.airport;
-    const destination = flight.destination || "";
-    const airline = flight.airline || "";
-    const departure = flight.departure_local ? new Date(flight.departure_local) : null;
-    const arrival = flight.arrival_local ? new Date(flight.arrival_local) : null;
+    setSelectedFlight(flight);
+    if (!flight) return;
+
+    const departureLocal = flight.departure_local;
+    const arrivalLocal = flight.arrival_local;
     const distance = Number(flight.distance_miles);
-    if (!origin || !destination || !airline || !departure || !arrival ||
-        Number.isNaN(departure.getTime()) || Number.isNaN(arrival.getTime()) ||
-        !Number.isFinite(distance) || distance <= 0 || flight.status !== "predicted") {
-      setSelectedFlight(flight);
-      return;
-    }
+    const departureHour = departureLocal ? Number(departureLocal.slice(11, 13)) : NaN;
+    const arrivalHour = arrivalLocal ? Number(arrivalLocal.slice(11, 13)) : NaN;
+    const date = departureLocal ? departureLocal.slice(0, 10) : "";
+
+    if (
+      flight.status !== "predicted" ||
+      !date ||
+      !Number.isInteger(departureHour) ||
+      !Number.isInteger(arrivalHour) ||
+      !Number.isFinite(distance) ||
+      distance <= 0 ||
+      !flight.airline ||
+      !flight.origin ||
+      !flight.destination
+    ) return;
+
     setForm(previous => ({
       ...previous,
-      DATE: flight.departure_local.slice(0, 10),
-      ...modelFieldsFromDate(flight.departure_local.slice(0, 10)),
-      DEP_HOUR: departure.getHours(),
-      ARR_HOUR: arrival.getHours(),
-      AIRLINE: airline,
-      ORIGIN_AIRPORT: origin,
-      DESTINATION_AIRPORT: destination,
+      DATE: date,
+      ...modelFieldsFromDate(date),
+      DEP_HOUR: departureHour,
+      ARR_HOUR: arrivalHour,
+      AIRLINE: flight.airline,
+      ORIGIN_AIRPORT: flight.origin,
+      DESTINATION_AIRPORT: flight.destination,
       DISTANCE: distance
     }));
-    setSelectedFlight(flight);
   }
 
   function runPrediction() {
@@ -169,7 +177,6 @@ function Shell() {
               selectedFlight={selectedFlight}
               onLoadFlights={loadFlightsForAirport}
               onSelectFlight={chooseFlight}
-              onClearFlight={() => setSelectedFlight(null)}
             />
           } />
           <Route path="/predict" element={
