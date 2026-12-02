@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Activity, History, Radio, Search } from "lucide-react";
-import PredictForm, { PickerField, airportOptions } from "./PredictForm";
-import { AIRPORT_BY_CODE } from "../utils/geo";
+import { Activity, History, Radio } from "lucide-react";
+import PredictForm from "./PredictForm";
 
 const TABS = [
   { id: "predict", label: "Delay prediction", icon: Activity },
@@ -15,6 +14,12 @@ export default function SearchCard({
   onRouteChange,
   onPredict,
   predicting,
+  airports,
+  airportLoading,
+  live,
+  onLoadFlights,
+  selectedFlight,
+  onSelectFlight,
   liveAirport,
   onLiveAirportChange,
   onLoadLive,
@@ -43,17 +48,6 @@ export default function SearchCard({
             </button>
           );
         })}
-
-        <button
-          type="button"
-          className="search-tab search-tab-disabled"
-          disabled
-          title="Needs a new backend endpoint"
-        >
-          <Search size={17} aria-hidden="true" />
-          Flight number
-          <span className="soon-badge">Needs backend</span>
-        </button>
       </div>
 
       {tab === "predict" && (
@@ -62,6 +56,12 @@ export default function SearchCard({
             form={form}
             onFormChange={onFormChange}
             onRouteChange={onRouteChange}
+            airports={airports}
+            airportLoading={airportLoading}
+            live={live}
+            onLoadFlights={onLoadFlights}
+            selectedFlight={selectedFlight}
+            onSelectFlight={onSelectFlight}
             onSubmit={onPredict}
             loading={predicting}
           />
@@ -73,40 +73,25 @@ export default function SearchCard({
           <div className="tab-copy">
             <h3>Live flights</h3>
             <p>
-              See the flights your aviation data service returns for an airport.
-              Each load uses part of the monthly request limit, so it only runs
-              when you press the button.
+              View flights actually returned by the connected aviation data service.
+              Flights are fetched only when you press the button.
             </p>
           </div>
-
           <div className="tab-controls">
             <div className="tab-picker">
-              <PickerField
-                label="Airport"
-                value={liveAirport || "—"}
-                sub={AIRPORT_BY_CODE[liveAirport]?.name ?? "Airport"}
+              <label className="pick-label" htmlFor="live-airport-home">Departure airport</label>
+              <select
+                id="live-airport-home"
+                className="pick-input"
+                value={liveAirport}
+                onChange={event => onLiveAirportChange(event.target.value)}
               >
-                <select
-                  className="pick-select"
-                  aria-label="Airport for live flights"
-                  value={liveAirport}
-                  onChange={event => onLiveAirportChange(event.target.value)}
-                >
-                  {airportOptions(liveAirport).map(airport => (
-                    <option key={airport.code} value={airport.code}>
-                      {airport.code} · {airport.name}
-                    </option>
-                  ))}
-                </select>
-              </PickerField>
+                {(airports || []).map(airport => (
+                  <option key={airport.code} value={airport.code}>{airport.code} · {airport.name}</option>
+                ))}
+              </select>
             </div>
-
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={onLoadLive}
-              disabled={liveLoading}
-            >
+            <button type="button" className="button button-primary" onClick={onLoadLive} disabled={liveLoading}>
               {liveLoading ? "Loading…" : "Load live flights"}
             </button>
           </div>
@@ -119,13 +104,11 @@ export default function SearchCard({
             <h3>Flight history</h3>
             <p>
               {historyCount === 0
-                ? "No predictions yet. Check a route and it will appear here."
-                : `${historyCount} prediction${historyCount === 1 ? "" : "s"} saved in this browser.`}{" "}
-              History is stored in this browser only until the backend database
-              is connected.
+                ? "No predictions yet. Check a flight and it will appear here."
+                : `${historyCount} prediction${historyCount === 1 ? "" : "s"} currently returned by the database.`}
+              {" "}History is stored in the FlightPulse database.
             </p>
           </div>
-
           <div className="tab-controls">
             <button type="button" className="button button-primary" onClick={onOpenHistory}>
               Open history
