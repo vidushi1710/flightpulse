@@ -174,6 +174,8 @@ function Shell() {
               apiStatus={apiStatus}
               airports={airportList.airports}
               airportLoading={airportList.status === "loading"}
+              airportSource={airportList.source}
+              airportMessage={airportList.message}
               selectedFlight={selectedFlight}
               onLoadFlights={loadFlightsForAirport}
               onSelectFlight={chooseFlight}
@@ -188,6 +190,7 @@ function Shell() {
               onPredict={runPrediction}
               airports={airportList.airports}
               airportLoading={airportList.status === "loading"}
+              airportMessage={airportList.message}
               live={live}
               onLoadFlights={loadFlightsForAirport}
               selectedFlight={selectedFlight}
