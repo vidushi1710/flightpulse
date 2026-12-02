@@ -25,8 +25,7 @@ export default function LiveFlights({ live, onSelectFlight }) {
                 airports={airports}
                 value={live.airport}
                 onChange={live.setAirport}
-                loading={status === "loading"}
-                allowCustomCode={source === "sample"}
+                loading={status !== "ready" || !airports.length}
               />
 
               <button
