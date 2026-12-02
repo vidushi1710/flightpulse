@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime
 import os
 
 import psycopg2
@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 
 from fastapi import HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BASE_DIR.parent
@@ -25,6 +26,13 @@ app = ml_api.app
 app.title = "FlightPulse API"
 app.description = "Unified FlightPulse backend using FastAPI, LightGBM and PostgreSQL."
 app.version = "3.0.0"
+
+
+class RoutePredictionRequest(BaseModel):
+    origin: str = Field(min_length=3, max_length=3)
+    destination: str = Field(min_length=3, max_length=3)
+    date: str = Field(min_length=10, max_length=10)
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -133,6 +141,46 @@ def predict_flight(flight: ml_api.FlightInput):
     return result
 
 
+
+@app.post("/api/flights/predict-route")
+def predict_route(flight: RoutePredictionRequest):
+    result = ml_api.predict_route_date(
+        flight.origin,
+        flight.destination,
+        flight.date,
+    )
+
+    connection = get_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO prediction_history
+                (origin, destination, airline, probability, risk, date)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    result["origin"],
+                    result["destination"],
+                    "Route/date estimate",
+                    float(result["delay_percentage"]),
+                    result["risk_level"],
+                    result["date"],
+                ),
+            )
+        connection.commit()
+    except Exception as error:
+        connection.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Prediction succeeded but history could not be saved: {str(error)}",
+        )
+    finally:
+        connection.close()
+
+    return result
+
+
 @app.get("/api/flights/live")
 def get_live_flights(
     airport: str = Query(default="JFK", min_length=3, max_length=3),
@@ -148,34 +196,6 @@ def get_live_flights(
 
 
 
-
-@app.get("/api/flights/future")
-def get_future_flights(
-    airport: str = Query(default="JFK", min_length=3, max_length=3),
-    flight_date: str = Query(..., alias="date"),
-):
-    if not airport.isalpha():
-        raise HTTPException(
-            status_code=400,
-            detail="Airport must be a three-letter IATA code.",
-        )
-
-    try:
-        selected_date = datetime.strptime(flight_date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(
-            status_code=400,
-            detail="Date must use YYYY-MM-DD format.",
-        )
-
-    today = datetime.now().date()
-    if selected_date <= today or selected_date > today + timedelta(days=10):
-        raise HTTPException(
-            status_code=400,
-            detail="Future schedule search is available from tomorrow through the next 10 days.",
-        )
-
-    return ml_api.future_flights(airport.upper(), flight_date)
 
 @app.get("/api/airports")
 def get_airports():
