@@ -5,7 +5,7 @@ import PredictionResult from "../components/PredictionResult";
 
 export default function PredictDelay({
   form, onFormChange, onRouteChange, prediction, onPredict,
-  airports, airportLoading, live, onLoadFlights, selectedFlight, onSelectFlight
+  airports, airportLoading, airportMessage, live, onLoadFlights, selectedFlight, onSelectFlight
 }) {
   return (
     <>
@@ -24,6 +24,7 @@ export default function PredictDelay({
                 onRouteChange={onRouteChange}
                 airports={airports}
                 airportLoading={airportLoading}
+                airportMessage={airportMessage}
                 live={live}
                 onLoadFlights={onLoadFlights}
                 selectedFlight={selectedFlight}
