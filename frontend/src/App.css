@@ -1711,3 +1711,96 @@ td.empty-state {
     width: 100%;
   }
 }
+
+
+/* Keep the home map visible by making the default search panel more compact. */
+.home-page .search-card {
+  max-width: 940px;
+  margin-inline: auto;
+}
+
+.home-page .search-tabs {
+  padding: 5px 16px 0;
+}
+
+.home-page .search-tab {
+  padding: 10px 12px 8px;
+}
+
+.home-page .tab-panel {
+  padding: 14px 18px 20px;
+}
+
+.home-page .flight-search-controls {
+  align-items: center;
+}
+
+.home-page .flight-search-controls .search-grid {
+  flex: 1 1 calc(100% - 220px);
+  min-width: 0;
+}
+
+.home-page .flight-search-controls .pick-field {
+  min-height: 82px;
+  padding: 10px 16px 12px;
+}
+
+.home-page .flight-search-controls .airport-input {
+  font-size: 20px;
+}
+
+.home-page .flight-search-controls > .button {
+  min-width: 190px;
+  margin-left: 0;
+}
+
+.home-page .route-strip {
+  gap: 6px 12px;
+  margin-top: 10px;
+}
+
+.home-page .available-flight-section {
+  margin-top: 14px;
+}
+
+.home-page .predict-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.home-page .search-submit {
+  position: static;
+  min-width: 220px;
+  min-height: 44px;
+  padding: 0 24px;
+  font-size: 14px;
+  letter-spacing: 0;
+  transform: none;
+}
+
+.home-page .search-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+@media (max-width: 720px) {
+  .home-page .search-card {
+    max-width: none;
+  }
+
+  .home-page .flight-search-controls .search-grid {
+    flex-basis: 100%;
+  }
+
+  .home-page .flight-search-controls > .button {
+    width: 100%;
+  }
+
+  .home-page .tab-panel {
+    padding: 12px 14px 18px;
+  }
+
+  .home-page .search-submit {
+    width: 100%;
+  }
+}
