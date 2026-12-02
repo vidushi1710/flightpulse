@@ -185,7 +185,6 @@ function Shell() {
             <PredictDelay
               form={form}
               onFormChange={updateForm}
-              onRouteChange={changeRoute}
               prediction={prediction}
               onPredict={runPrediction}
               airports={airportList.airports}
