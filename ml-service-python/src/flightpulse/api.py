@@ -10,7 +10,7 @@ import requests
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from src.flightpulse.aviationstack import fetch_live_flights
+from src.flightpulse.aviationstack import fetch_live_flights, fetch_future_flights
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -261,6 +261,150 @@ def normalize_live_flight(flight):
         "status": "predicted",
         "prediction": prediction,
     }
+
+
+
+
+def parse_future_local_time(value, flight_date):
+    if not value:
+        raise ValueError("Scheduled departure or arrival time is missing.")
+
+    value = str(value).strip()
+
+    if len(value) == 5 and value[2] == ":":
+        value = f"{flight_date}T{value}:00"
+    elif len(value) == 8 and value.count(":") == 2 and "T" not in value and " " not in value:
+        value = f"{flight_date}T{value}"
+
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed.replace(tzinfo=None)
+
+
+def normalize_future_flight(flight, flight_date):
+    departure = flight.get("departure") or {}
+    arrival = flight.get("arrival") or {}
+    airline = flight.get("airline") or {}
+    flight_info = flight.get("flight") or {}
+
+    airline_code = (airline.get("iataCode") or "").upper()
+    origin = (departure.get("iataCode") or "").upper()
+    destination = (arrival.get("iataCode") or "").upper()
+    flight_number = flight_info.get("iataNumber") or flight_info.get("number") or ""
+
+    result = {
+        "flight_number": flight_number,
+        "airline": airline_code,
+        "origin": origin,
+        "destination": destination,
+        "source": "Aviationstack FlightsFuture",
+    }
+
+    try:
+        departure_time = parse_future_local_time(
+            departure.get("scheduledTime"),
+            flight_date,
+        )
+        arrival_time = parse_future_local_time(
+            arrival.get("scheduledTime"),
+            flight_date,
+        )
+    except (ValueError, TypeError) as error:
+        result.update({
+            "status": "incomplete_data",
+            "reasons": [str(error)],
+        })
+        return result
+
+    result["departure_local"] = departure_time.isoformat()
+    result["arrival_local"] = arrival_time.isoformat()
+
+    missing = []
+
+    if airline_code not in AIRLINE_CODES:
+        missing.append(f"Unsupported airline: {airline_code or 'missing'}")
+    if origin not in AIRPORT_CODES:
+        missing.append(f"Unsupported origin airport: {origin or 'missing'}")
+    if destination not in AIRPORT_CODES:
+        missing.append(f"Unsupported destination airport: {destination or 'missing'}")
+
+    if missing:
+        result.update({"status": "not_supported", "reasons": missing})
+        return result
+
+    if (origin, destination, airline_code) not in HISTORICAL_ROUTE_WHITELIST:
+        result.update({
+            "status": "historical_route_unsupported",
+            "reasons": [
+                "This airline-route combination was not found in the historical training dataset."
+            ],
+        })
+        return result
+
+    distance = ROUTE_DISTANCES.get(f"{origin}|{destination}")
+    if distance is None:
+        result.update({
+            "status": "distance_unavailable",
+            "reasons": ["No verified historical route distance found."],
+        })
+        return result
+
+    features = {
+        "MONTH": departure_time.month,
+        "DAY_OF_WEEK": departure_time.isoweekday(),
+        "DEP_HOUR": departure_time.hour,
+        "ARR_HOUR": arrival_time.hour,
+        "DISTANCE": float(distance),
+        "AIRLINE": airline_code,
+        "ORIGIN_AIRPORT": origin,
+        "DESTINATION_AIRPORT": destination,
+    }
+
+    result.update({
+        "distance_miles": distance,
+        "status": "predicted",
+        "prediction": predict_features(features),
+    })
+    return result
+
+
+@app.get("/future-flights")
+def future_flights(
+    departure_airport: str = Query(default="JFK", min_length=3, max_length=3),
+    flight_date: str = Query(..., alias="date"),
+):
+    if not departure_airport.isalpha():
+        raise HTTPException(
+            status_code=400,
+            detail="Airport must be a three-letter IATA code.",
+        )
+
+    try:
+        flights = fetch_future_flights(departure_airport.upper(), flight_date)
+        normalized = [
+            normalize_future_flight(flight, flight_date)
+            for flight in flights
+        ]
+
+        return {
+            "source": "Aviationstack FlightsFuture",
+            "model": "LightGBM",
+            "departure_airport": departure_airport.upper(),
+            "date": flight_date,
+            "total_flights_received": len(flights),
+            "flights": normalized,
+            "note": (
+                "These are scheduled flights. Delay probabilities are experimental "
+                "LightGBM estimates based on 2015 historical training data, not live "
+                "operational delay forecasts."
+            ),
+        }
+    except requests.RequestException:
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to retrieve future flight schedules from Aviationstack.",
+        )
+    except RuntimeError as error:
+        raise HTTPException(status_code=502, detail=str(error))
 
 
 @app.get("/")
