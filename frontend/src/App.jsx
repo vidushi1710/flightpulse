@@ -111,6 +111,7 @@ function Shell() {
                 airports={airportList.airports}
                 airportLoading={airportList.status === "loading"}
                 airportMessage={airportList.message}
+                routeModelStatus={routeModelStatus}
               />
             }
           />
