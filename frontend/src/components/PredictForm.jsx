@@ -179,7 +179,7 @@ export default function PredictForm({
             className="search-submit"
             disabled={loading || selectedFlight.status !== "predicted"}
           >
-            {loading ? "Calculating…" : "Check delay risk"}
+            {loading ? "Saving…" : "Save estimate to history"}
           </button>
         </form>
       )}
