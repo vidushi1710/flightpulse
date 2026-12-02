@@ -1,53 +1,53 @@
-import { useRef } from "react";
-import { AIRPORTS, AIRPORT_BY_CODE, routeDistance } from "../utils/geo";
+import { useMemo, useRef, useState } from "react";
 import { describeDate } from "../utils/dates";
+import { routeDistance } from "../utils/geo";
+import AirportSelect from "./AirportSelect";
 
-const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-const hourLabel = hour => `${String(hour).padStart(2, "0")}:00`;
-
-export function airportOptions(current) {
-  if (current && !AIRPORT_BY_CODE[current]) {
-    return [{ code: current, name: "Airport outside the sample list" }, ...AIRPORTS];
+function readFlightValue(flight, keys) {
+  for (const key of keys) {
+    const value = flight?.[key];
+    if (value !== undefined && value !== null && value !== "") return value;
   }
-  return AIRPORTS;
+  return "";
 }
 
-// A big, tappable field. The real <select> sits invisibly on top, so the
-// browser's own dropdown (and keyboard support) still work.
-export function PickerField({ label, value, sub, className = "", children }) {
-  return (
-    <div className={`pick-field ${className}`}>
-      <span className="pick-label">{label}</span>
-      <span className="pick-value">{value}</span>
-      <span className="pick-sub">{sub}</span>
-      {children}
-    </div>
-  );
+function flightTimes(flight) {
+  const departure = readFlightValue(flight, ["departure_local", "departure_time"]);
+  const arrival = readFlightValue(flight, ["arrival_local", "arrival_time"]);
+  return { departure, arrival };
 }
 
 export default function PredictForm({
   form,
   onFormChange,
   onRouteChange,
+  airports,
+  airportLoading,
+  live,
+  onLoadFlights,
+  onSelectFlight,
+  selectedFlight,
   onSubmit,
   loading
 }) {
   const dateRef = useRef(null);
-  const origin = form.ORIGIN_AIRPORT;
-  const destination = form.DESTINATION_AIRPORT;
-  const from = AIRPORT_BY_CODE[origin];
-  const to = AIRPORT_BY_CODE[destination];
-  const miles = routeDistance(origin, destination);
+  const [airport, setAirport] = useState(form.ORIGIN_AIRPORT || "ATL");
   const date = describeDate(form.DATE);
+  const flights = live?.flights || [];
 
-  function submit(event) {
-    event.preventDefault();
-    onSubmit();
-  }
-
-  function swap() {
-    if (origin || destination) onRouteChange(destination, origin);
-  }
+  const matchingFlights = useMemo(() => {
+    if (!form.DATE) return [];
+    // The current API does not filter by date. Only show actual flights whose
+    // returned scheduled departure date exactly matches the user's selection.
+    return flights.filter(flight => {
+      const timestamp = readFlightValue(flight, ["departure_local", "departure_time"]);
+      if (!timestamp) return false;
+      const parsed = new Date(timestamp);
+      if (Number.isNaN(parsed.getTime())) return false;
+      const localDate = timestamp.length >= 10 ? timestamp.slice(0, 10) : "";
+      return localDate === form.DATE;
+    });
+  }, [flights, form.DATE]);
 
   function openDatePicker() {
     const input = dateRef.current;
@@ -63,167 +63,144 @@ export default function PredictForm({
     input.focus();
   }
 
+  function searchFlights(event) {
+    event.preventDefault();
+    onFormChange("ORIGIN_AIRPORT", airport);
+    onLoadFlights(airport);
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    if (!selectedFlight) return;
+    onSubmit();
+  }
+
   return (
-    <form className="predict-form" onSubmit={submit}>
-      <div className="search-grid">
-        <div className="route-pair">
-          <PickerField
-            label="From"
-            value={origin || "—"}
-            sub={from?.name ?? (origin ? "Airport outside the sample list" : "Select airport")}
-          >
-            <select
-              className="pick-select"
-              aria-label="From airport"
+    <div className="predict-form">
+      <form className="flight-search-controls" onSubmit={searchFlights}>
+        <div className="search-grid">
+          <div className="pick-field">
+            <span className="pick-label">Departure airport</span>
+            <AirportSelect
+              id="prediction-origin-airport"
+              airports={airports || []}
+              value={airport}
+              onChange={code => {
+                setAirport(code);
+                onSelectFlight(null);
+              }}
+              loading={airportLoading}
+            />
+          </div>
+
+          <div className="pick-field" onClick={openDatePicker}>
+            <span className="pick-label">Departure date</span>
+            <span className="pick-value">
+              <span className="pick-day">{date.day}</span>{" "}
+              <span className="pick-month">{date.monthYear}</span>
+            </span>
+            <span className="pick-sub">{date.weekday}</span>
+            <input
+              ref={dateRef}
+              className="pick-date-input"
+              type="date"
               required
-              value={origin}
-              onChange={event =>
-                onRouteChange(
-                  event.target.value,
-                  event.target.value === destination ? "" : destination
-                )
-              }
-            >
-              <option value="">Select airport</option>
-              {airportOptions(origin).map(airport => (
-                <option key={airport.code} value={airport.code}>
-                  {airport.code} · {airport.name}
-                </option>
-              ))}
-            </select>
-          </PickerField>
-
-          <button
-            type="button"
-            className="swap-btn"
-            onClick={swap}
-            aria-label="Swap origin and destination"
-          >
-            ⇄
-          </button>
-
-          <PickerField
-            label="To"
-            value={destination || "—"}
-            sub={to?.name ?? (destination ? "Airport outside the sample list" : "Select airport")}
-          >
-            <select
-              className="pick-select"
-              aria-label="To airport"
-              required
-              value={destination}
-              onChange={event => onRouteChange(origin, event.target.value)}
-            >
-              <option value="">Select airport</option>
-              {airportOptions(destination)
-                .filter(airport => airport.code !== origin)
-                .map(airport => (
-                  <option key={airport.code} value={airport.code}>
-                    {airport.code} · {airport.name}
-                  </option>
-                ))}
-            </select>
-          </PickerField>
+              aria-label="Departure date"
+              value={form.DATE}
+              onChange={event => {
+                onFormChange("DATE", event.target.value);
+                onSelectFlight(null);
+              }}
+            />
+          </div>
         </div>
-
-        <div className="pick-field" onClick={openDatePicker}>
-          <span className="pick-label">Departure date</span>
-          <span className="pick-value">
-            <span className="pick-day">{date.day}</span>{" "}
-            <span className="pick-month">{date.monthYear}</span>
-          </span>
-          <span className="pick-sub">{date.weekday}</span>
-          <input
-            ref={dateRef}
-            className="pick-date-input"
-            type="date"
-            required
-            aria-label="Departure date"
-            value={form.DATE}
-            onChange={event => onFormChange("DATE", event.target.value)}
-            onKeyDown={event => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                openDatePicker();
-              }
-            }}
-          />
-        </div>
-
-        <div className="pick-field">
-          <label className="pick-label" htmlFor="airline">Airline code</label>
-          <input
-            id="airline"
-            className="pick-input"
-            required
-            maxLength={3}
-            placeholder="DL"
-            value={form.AIRLINE}
-            onChange={event => onFormChange("AIRLINE", event.target.value.toUpperCase())}
-          />
-          <span className="pick-sub">For example DL, AA, UA</span>
-        </div>
-
-        <PickerField
-          label="Departure time"
-          value={hourLabel(Number(form.DEP_HOUR))}
-          sub="Hour of day"
-        >
-          <select
-            className="pick-select"
-            aria-label="Departure hour"
-            value={form.DEP_HOUR}
-            onChange={event => onFormChange("DEP_HOUR", event.target.value)}
-          >
-            {HOURS.map(hour => (
-              <option key={hour} value={hour}>{hourLabel(hour)}</option>
-            ))}
-          </select>
-        </PickerField>
-
-        <PickerField
-          label="Arrival time"
-          value={hourLabel(Number(form.ARR_HOUR))}
-          sub="Hour of day"
-        >
-          <select
-            className="pick-select"
-            aria-label="Arrival hour"
-            value={form.ARR_HOUR}
-            onChange={event => onFormChange("ARR_HOUR", event.target.value)}
-          >
-            {HOURS.map(hour => (
-              <option key={hour} value={hour}>{hourLabel(hour)}</option>
-            ))}
-          </select>
-        </PickerField>
-      </div>
+        <button className="button button-primary" type="submit" disabled={!airport || live?.loading}>
+          {live?.loading ? "Loading flights…" : "Find departing flights"}
+        </button>
+      </form>
 
       <div className="route-strip">
-        {miles ? (
-          <span>
-            Route distance: <b>about {miles} miles</b>, estimated from airport coordinates.
-          </span>
-        ) : origin && destination ? (
-          <span className="distance-missing">
-            Distance isn’t available for {origin} to {destination} yet, so a
-            prediction can’t be made. Try airports from the list.
-          </span>
-        ) : (
-          <span>Choose two airports to set the route.</span>
-        )}
+        <span>Choose an airport and date, then select an available flight.</span>
+        <span className="form-note">The current live-flight API searches by airport only.</span>
+      </div>
 
+      {live?.error && <div className="message message-error" role="alert">{live.error}</div>}
+
+      <section className="available-flight-section">
+        <h3>Available departing flights</h3>
+        {!live?.loaded && !flights.length && (
+          <p className="empty-state">Select an airport and date, then load live flights.</p>
+        )}
+        {live?.loaded && (
+          <p className="field-help">
+            {matchingFlights.length
+              ? `${matchingFlights.length} returned flight(s) match ${form.DATE}.`
+              : `No returned flight has a scheduled departure date of ${form.DATE}. The current endpoint cannot search other dates.`}
+          </p>
+        )}
+        {matchingFlights.map((flight, index) => {
+          const times = flightTimes(flight);
+          const flightId = flight.flight_number || `${flight.origin}-${flight.destination}-${times.departure}-${index}`;
+          const active = selectedFlight === flight;
+          return (
+            <button
+              type="button"
+              key={flightId}
+              className={`available-flight ${active ? "selected" : ""}`}
+              onClick={() => {
+                const origin = flight.origin || airport;
+                const destination = flight.destination || "";
+                const airline = flight.airline || "";
+                const distance = Number(flight.distance_miles);
+                const dep = times.departure ? new Date(times.departure) : null;
+                const arr = times.arrival ? new Date(times.arrival) : null;
+                onRouteChange(origin, destination);
+                onFormChange("AIRLINE", airline);
+                if (dep && !Number.isNaN(dep.getTime())) onFormChange("DEP_HOUR", dep.getHours());
+                if (arr && !Number.isNaN(arr.getTime())) onFormChange("ARR_HOUR", arr.getHours());
+                if (Number.isFinite(distance) && distance > 0) onFormChange("DISTANCE", distance);
+                onSelectFlight(flight);
+              }}
+            >
+              <strong>{flight.flight_number || "Flight number unavailable"}</strong>
+              <span>{flight.airline || "Airline unavailable"} · {flight.origin || airport} → {flight.destination || "Destination unavailable"}</span>
+              <span>Departure: {times.departure ? new Date(times.departure).toLocaleString() : "Unavailable"}</span>
+              <span>Arrival: {times.arrival ? new Date(times.arrival).toLocaleString() : "Unavailable"}</span>
+              <span>Status: {flight.status || "Unavailable"}</span>
+            </button>
+          );
+        })}
+      </section>
+
+      {selectedFlight && (
+        <div className="selected-flight-summary">
+          <strong>Selected flight</strong>
+          <span>{selectedFlight.flight_number || "Flight"} · {selectedFlight.origin} → {selectedFlight.destination}</span>
+        </div>
+      )}
+
+      <div className="route-strip">
+        <span>
+          Route distance: <b>{routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT) || selectedFlight?.distance_miles || "Unavailable"}</b> miles
+        </span>
         <span className="form-note">
-          The date sets the month and weekday only. The model learned from 2015 data.
+          Delay estimates use the existing LightGBM model trained on 2015 data.
         </span>
       </div>
 
-      <button
-        className="search-submit"
-        disabled={loading || Boolean(origin && destination && !miles)}
-      >
-        {loading ? "Calculating…" : "Check delay risk"}
-      </button>
-    </form>
+      <form onSubmit={submit}>
+        <button
+          className="search-submit"
+          disabled={loading || !selectedFlight || selectedFlight.status !== "predicted"}
+        >
+          {loading ? "Calculating…" : "Check delay risk"}
+        </button>
+      </form>
+      {selectedFlight && selectedFlight.status !== "predicted" && (
+        <div className="message message-warn" role="status">
+          This flight does not have all the supported information required by the current prediction model.
+        </div>
+      )}
+    </div>
   );
 }
