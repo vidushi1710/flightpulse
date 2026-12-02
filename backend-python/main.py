@@ -9,7 +9,6 @@ from dotenv import load_dotenv
 
 from fastapi import HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BASE_DIR.parent
@@ -26,13 +25,6 @@ app = ml_api.app
 app.title = "FlightPulse API"
 app.description = "Unified FlightPulse backend using FastAPI, LightGBM and PostgreSQL."
 app.version = "3.0.0"
-
-
-class RoutePredictionRequest(BaseModel):
-    origin: str = Field(min_length=3, max_length=3)
-    destination: str = Field(min_length=3, max_length=3)
-    date: str = Field(min_length=10, max_length=10)
-
 
 app.add_middleware(
     CORSMiddleware,
@@ -92,8 +84,7 @@ def health():
             "status": "healthy",
             "service": "FastAPI",
             "database": "connected",
-            "model": "LightGBM",
-            "route_date_model": "ready" if ml_api.ROUTE_DATE_MODEL_FILE.exists() else "training_required"
+            "model": "LightGBM"
         }
 
     except Exception as error:
@@ -142,46 +133,6 @@ def predict_flight(flight: ml_api.FlightInput):
     return result
 
 
-
-@app.post("/api/flights/predict-route")
-def predict_route(flight: RoutePredictionRequest):
-    result = ml_api.predict_route_date(
-        flight.origin,
-        flight.destination,
-        flight.date,
-    )
-
-    connection = get_connection()
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                INSERT INTO prediction_history
-                (origin, destination, airline, probability, risk, date)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                """,
-                (
-                    result["origin"],
-                    result["destination"],
-                    "Route/date estimate",
-                    float(result["delay_percentage"]),
-                    result["risk_level"],
-                    result["date"],
-                ),
-            )
-        connection.commit()
-    except Exception as error:
-        connection.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail=f"Prediction succeeded but history could not be saved: {str(error)}",
-        )
-    finally:
-        connection.close()
-
-    return result
-
-
 @app.get("/api/flights/live")
 def get_live_flights(
     airport: str = Query(default="JFK", min_length=3, max_length=3),
@@ -194,8 +145,6 @@ def get_live_flights(
         )
 
     return ml_api.live_flights(airport.upper(), limit)
-
-
 
 
 @app.get("/api/airports")
