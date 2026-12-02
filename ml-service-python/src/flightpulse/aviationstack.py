@@ -32,3 +32,52 @@ def fetch_live_flights(departure_airport="JFK", limit=10):
         raise RuntimeError("Aviationstack returned an API error.")
 
     return result.get("data", [])
+
+FUTURE_BASE_URL = "https://api.aviationstack.com/v1/flightsFuture"
+
+
+def fetch_future_flights(departure_airport, flight_date):
+    if not API_KEY:
+        raise RuntimeError("Aviationstack API key not found in .env")
+
+    params = {
+        "access_key": API_KEY,
+        "iataCode": departure_airport.upper(),
+        "type": "departure",
+        "date": flight_date,
+    }
+
+    response = requests.get(FUTURE_BASE_URL, params=params, timeout=30)
+
+    try:
+        result = response.json()
+    except ValueError:
+        result = {}
+
+    if result.get("error"):
+        error = result["error"]
+        code = error.get("code", "") if isinstance(error, dict) else ""
+        info = error.get("info", "") if isinstance(error, dict) else str(error)
+
+        if response.status_code in (401, 403) or code in {
+            "function_access_restricted",
+            "access_restricted",
+        }:
+            raise RuntimeError(
+                "Aviationstack denied access to future flight schedules. "
+                "The /flightsFuture endpoint requires an eligible paid plan; "
+                "check the subscription linked to AVIATIONSTACK_API_KEY."
+            )
+
+        raise RuntimeError(
+            "Aviationstack future schedule request failed: "
+            + (info or "Unknown provider error.")
+        )
+
+    if not response.ok:
+        raise RuntimeError(
+            f"Aviationstack future schedule request failed (HTTP {response.status_code})."
+        )
+
+    return result.get("data", [])
+
