@@ -39,5 +39,10 @@ export default function usePrediction(onSaved) {
     [onSaved]
   );
 
-  return { result, loading, error, run };
+  const clear = useCallback(() => {
+    setResult(null);
+    setError("");
+  }, []);
+
+  return { result, loading, error, run, clear };
 }
