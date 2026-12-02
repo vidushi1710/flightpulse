@@ -49,7 +49,12 @@ export default function Home({
     onPredict();
   }
 
-  function handleSelectLiveFlight(flight) {\n    onSelectFlight(flight);\n    navigate("/predict");\n  }\n\n  function handleLoadLive() {
+  function handleSelectLiveFlight(flight) {
+    onSelectFlight(flight);
+    navigate("/predict");
+  }
+
+  function handleLoadLive() {
     live.load();
     liveRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -104,6 +109,7 @@ export default function Home({
             predicting={prediction.loading}
             airports={airports}
             airportLoading={airportLoading}
+            airportMessage={airportMessage}
             live={live}
             onLoadFlights={onLoadFlights}
             selectedFlight={selectedFlight}
@@ -148,8 +154,8 @@ export default function Home({
             </div>
             <div className="stat">
               <span className="stat-label">Supported airports</span>
-              <span className="stat-value">{airports?.length ?? "—"}</span>
-              <span className="stat-sub">{airportLoading ? "Loading from backend" : "Returned by /api/airports"}</span>
+              <span className="stat-value">{airportSource === "backend" ? airports.length : "—"}</span>
+              <span className="stat-sub">{airportLoading ? "Loading from backend" : airportSource === "backend" ? "Returned by /api/airports" : "Unavailable until backend responds"}</span>
             </div>
             <div className="stat">
               <span className="stat-label">Recent predictions</span>
