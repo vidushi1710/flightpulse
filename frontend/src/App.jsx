@@ -14,9 +14,7 @@ import { routeDistance } from "./utils/geo";
 import { modelFieldsFromDate, toISODate } from "./utils/dates";
 import "./App.css";
 
-const HISTORY_KEY = "flightpulse-history";
 const CURSOR_KEY = "flightpulse-plane-cursor";
-
 const today = toISODate(new Date());
 
 const initialForm = {
@@ -24,27 +22,19 @@ const initialForm = {
   ...modelFieldsFromDate(today),
   DEP_HOUR: 8,
   ARR_HOUR: 11,
-  DISTANCE: routeDistance("ATL", "JFK") ?? 760,
-  AIRLINE: "DL",
-  ORIGIN_AIRPORT: "ATL",
-  DESTINATION_AIRPORT: "JFK"
+  DISTANCE: "",
+  AIRLINE: "",
+  ORIGIN_AIRPORT: "",
+  DESTINATION_AIRPORT: ""
 };
-
-function loadHistory() {
-  try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
 
 function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
-
   const [form, setForm] = useState(initialForm);
   const [history, setHistory] = useState([]);
   const [apiStatus, setApiStatus] = useState("checking");
+  const [selectedFlight, setSelectedFlight] = useState(null);
   const [planeCursor, setPlaneCursor] = useState(
     () => localStorage.getItem(CURSOR_KEY) !== "off"
   );
@@ -52,14 +42,14 @@ function Shell() {
   const addHistory = useCallback(async () => {
     try {
       const records = await fetchPredictionHistory();
-      setHistory(records);
+      setHistory(Array.isArray(records) ? records : []);
     } catch (error) {
       console.error("Could not refresh database history:", error);
     }
   }, []);
 
   const prediction = usePrediction(addHistory);
-  const live = useLiveFlights("ATL");
+  const live = useLiveFlights("");
   const airportList = useAirports();
 
   const recheckApi = useCallback(async () => {
@@ -72,14 +62,10 @@ function Shell() {
     addHistory();
   }, [recheckApi, addHistory]);
 
-  // Keep the route distance filled in for any route whose airports have coordinates,
-  // including airports that only become known once the backend list has loaded.
   useEffect(() => {
     const miles = routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT);
     if (miles) {
-      setForm(previous =>
-        previous.DISTANCE === miles ? previous : { ...previous, DISTANCE: miles }
-      );
+      setForm(previous => previous.DISTANCE === miles ? previous : { ...previous, DISTANCE: miles });
     }
   }, [form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT, airportList.airports]);
 
@@ -91,38 +77,69 @@ function Shell() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  // Changing the date also updates the month and weekday the model needs.
   function updateForm(key, value) {
-    setForm(previous =>
-      key === "DATE"
-        ? { ...previous, DATE: value, ...modelFieldsFromDate(value) }
-        : { ...previous, [key]: value }
-    );
+    setForm(previous => key === "DATE"
+      ? { ...previous, DATE: value, ...modelFieldsFromDate(value) }
+      : { ...previous, [key]: value });
+    if (key === "DATE") setSelectedFlight(null);
   }
 
-  // Set the route and fill in the estimated distance when both airports are known.
   function changeRoute(origin, destination) {
     const miles = routeDistance(origin, destination);
     setForm(previous => ({
       ...previous,
       ORIGIN_AIRPORT: origin,
       DESTINATION_AIRPORT: destination,
-      DISTANCE: miles ?? (origin && destination ? "" : previous.DISTANCE)
+      DISTANCE: miles ?? ""
     }));
   }
 
-  // The distance always comes from the airports, never from a leftover value.
-  function runPrediction() {
-    const miles = routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT);
-    if (!miles) return;
-    prediction.run({ ...form, DISTANCE: miles });
+  function loadFlightsForAirport(airport) {
+    setSelectedFlight(null);
+    live.setAirport(airport);
+    live.load(airport);
   }
 
-  function selectFlight(flight) {
-    changeRoute(
-      flight.ORIGIN_AIRPORT || flight.origin || live.airport,
-      flight.DESTINATION_AIRPORT || flight.destination || ""
-    );
+  function chooseFlight(flight) {
+    if (!flight) {
+      setSelectedFlight(null);
+      return;
+    }
+    const origin = flight.origin || live.airport;
+    const destination = flight.destination || "";
+    const airline = flight.airline || "";
+    const departure = flight.departure_local ? new Date(flight.departure_local) : null;
+    const arrival = flight.arrival_local ? new Date(flight.arrival_local) : null;
+    const distance = Number(flight.distance_miles);
+    if (!origin || !destination || !airline || !departure || !arrival ||
+        Number.isNaN(departure.getTime()) || Number.isNaN(arrival.getTime()) ||
+        !Number.isFinite(distance) || distance <= 0 || flight.status !== "predicted") {
+      setSelectedFlight(flight);
+      return;
+    }
+    setForm(previous => ({
+      ...previous,
+      DATE: flight.departure_local.slice(0, 10),
+      ...modelFieldsFromDate(flight.departure_local.slice(0, 10)),
+      DEP_HOUR: departure.getHours(),
+      ARR_HOUR: arrival.getHours(),
+      AIRLINE: airline,
+      ORIGIN_AIRPORT: origin,
+      DESTINATION_AIRPORT: destination,
+      DISTANCE: distance
+    }));
+    setSelectedFlight(flight);
+  }
+
+  function runPrediction() {
+    if (!selectedFlight || selectedFlight.status !== "predicted") return;
+    const distance = Number(selectedFlight.distance_miles);
+    if (!distance || !form.AIRLINE || !form.ORIGIN_AIRPORT || !form.DESTINATION_AIRPORT) return;
+    prediction.run({ ...form, DISTANCE: distance });
+  }
+
+  function selectFlightFromTable(flight) {
+    chooseFlight(flight);
     navigate("/predict");
   }
 
@@ -135,44 +152,44 @@ function Shell() {
         planeCursor={planeCursor}
         onTogglePlaneCursor={() => setPlaneCursor(value => !value)}
       />
-
       <main>
         <Routes>
-          <Route
-            path="/"
-            element={
-              <Home
-                form={form}
-                onFormChange={updateForm}
-                onRouteChange={changeRoute}
-                prediction={prediction}
-                onPredict={runPrediction}
-                live={live}
-                history={history}
-                apiStatus={apiStatus}
-                onSelectFlight={selectFlight}
-              />
-            }
-          />
-          <Route
-            path="/predict"
-            element={
-              <PredictDelay
-                form={form}
-                onFormChange={updateForm}
-                onRouteChange={changeRoute}
-                prediction={prediction}
-                onPredict={runPrediction}
-              />
-            }
-          />
-          <Route
-            path="/flights"
-            element={<LiveFlights live={live} onSelectFlight={selectFlight} />}
-          />
-          <Route
-            path="/history"
-            element={<FlightHistory
+          <Route path="/" element={
+            <Home
+              form={form}
+              onFormChange={updateForm}
+              onRouteChange={changeRoute}
+              prediction={prediction}
+              onPredict={runPrediction}
+              live={live}
+              history={history}
+              apiStatus={apiStatus}
+              airports={airportList.airports}
+              airportLoading={airportList.status === "loading"}
+              selectedFlight={selectedFlight}
+              onLoadFlights={loadFlightsForAirport}
+              onSelectFlight={chooseFlight}
+              onClearFlight={() => setSelectedFlight(null)}
+            />
+          } />
+          <Route path="/predict" element={
+            <PredictDelay
+              form={form}
+              onFormChange={updateForm}
+              onRouteChange={changeRoute}
+              prediction={prediction}
+              onPredict={runPrediction}
+              airports={airportList.airports}
+              airportLoading={airportList.status === "loading"}
+              live={live}
+              onLoadFlights={loadFlightsForAirport}
+              selectedFlight={selectedFlight}
+              onSelectFlight={chooseFlight}
+            />
+          } />
+          <Route path="/flights" element={<LiveFlights live={live} onSelectFlight={selectFlightFromTable} />} />
+          <Route path="/history" element={
+            <FlightHistory
               history={history}
               onClear={async () => {
                 try {
@@ -182,26 +199,20 @@ function Shell() {
                   alert(error.message);
                 }
               }}
-            />}
-          />
+            />
+          } />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-
       <footer className="footer">
         <strong>FlightPulse</strong>
         <span>© 2026 FlightPulse · Academic project · Estimates are experimental</span>
       </footer>
-
       <PlaneCursor enabled={planeCursor} />
     </div>
   );
 }
 
 export default function App() {
-  return (
-    <BrowserRouter>
-      <Shell />
-    </BrowserRouter>
-  );
+  return <BrowserRouter><Shell /></BrowserRouter>;
 }
