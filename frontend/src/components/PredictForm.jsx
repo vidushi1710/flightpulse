@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { describeDate } from "../utils/dates";
+import { describeDate, toISODate } from "../utils/dates";
 import AirportSelect from "./AirportSelect";
 
 function formatFlightTime(value) {
@@ -22,6 +22,10 @@ export default function PredictForm({
 }) {
   const dateRef = useRef(null);
   const [airport, setAirport] = useState("JFK");
+  const today = toISODate(new Date());
+  const latestDate = new Date();
+  latestDate.setDate(latestDate.getDate() + 10);
+  const maxDate = toISODate(latestDate);
   const date = describeDate(form.DATE);
   const flights = live?.flights || [];
 
@@ -56,7 +60,8 @@ export default function PredictForm({
 
   function searchFlights(event) {
     event.preventDefault();
-    onLoadFlights(airport);
+    onSelectFlight(null);
+    onLoadFlights(airport, form.DATE);
   }
 
   function submit(event) {
@@ -97,9 +102,12 @@ export default function PredictForm({
               required
               aria-label="Departure date"
               value={form.DATE}
+              min={today}
+              max={maxDate}
               onChange={event => {
                 onFormChange("DATE", event.target.value);
                 onSelectFlight(null);
+                live?.setAirport(airport);
               }}
             />
           </div>
@@ -115,7 +123,7 @@ export default function PredictForm({
       </form>
 
       <div className="route-strip">
-        <span className="form-note">Live-feed results only; complete schedules for arbitrary dates are not available.</span>
+        <span className="form-note">Choose today or any of the next 10 days. Future dates use scheduled-flight data; delay estimates are based on the 2015-trained model.</span>
       </div>
 
       {live?.error && <div className="message message-error" role="alert">{live.error}</div>}
@@ -125,9 +133,12 @@ export default function PredictForm({
           <h3>Flights returned for this airport and date</h3>
           <p className="field-help">
             {matchingFlights.length
-              ? `${matchingFlights.length} returned flight(s) match ${form.DATE}.`
-              : `No returned flight has a scheduled departure date of ${form.DATE}. The current API searches live flights by airport and cannot retrieve schedules for arbitrary dates.`}
+              ? `${matchingFlights.length} scheduled flight(s) found for ${form.DATE}. Select one to see its delay estimate.`
+              : `No scheduled flights were returned for ${form.DATE}.`}
           </p>
+          {matchingFlights.length > 0 && !selectedFlight && (
+            <p className="field-help">No flight is selected automatically. Choose a flight below to inspect its estimate.</p>
+          )}
           {matchingFlights.map((flight, index) => {
             const flightId = flight.flight_number || `${flight.origin}-${flight.destination}-${flight.departure_local}-${index}`;
             const active = selectedFlight === flight;
@@ -143,6 +154,9 @@ export default function PredictForm({
                 <span>Departure: {formatFlightTime(flight.departure_local)}</span>
                 <span>Arrival: {formatFlightTime(flight.arrival_local)}</span>
                 <span>Model eligibility: {flight.status === "predicted" ? "Ready for prediction" : "Not available"}</span>
+              {flight.prediction && (
+                <span>Estimated delay probability: {flight.prediction.delay_percentage}% · {flight.prediction.risk_level} risk</span>
+              )}
               </button>
             );
           })}
@@ -154,7 +168,8 @@ export default function PredictForm({
           <strong>Selected flight</strong>
           <span>{selectedFlight.flight_number || "Flight"} · {selectedFlight.origin} → {selectedFlight.destination}</span>
           <span>Distance: {selectedFlight.distance_miles ?? "Unavailable"} miles</span>
-          <span>Prediction uses the LightGBM model trained on 2015 data</span>
+          <span>Estimated delay probability: {selectedFlight.prediction?.delay_percentage ?? "Not available"}{selectedFlight.prediction ? "%" : ""}</span>
+          <span>Model trained on 2015 historical data; estimate is experimental</span>
         </div>
       )}
 
