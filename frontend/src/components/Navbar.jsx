@@ -10,6 +10,7 @@ const STATUS_LABELS = {
 const links = [
   { to: "/", label: "Home", end: true },
   { to: "/predict", label: "Predict" },
+  { to: "/flights", label: "Flights" },
   { to: "/history", label: "History" }
 ];
 
