@@ -62,6 +62,28 @@ export async function fetchLiveFlights(airport, limit = 20) {
   return Array.isArray(data) ? data : data.flights || data.data || [];
 }
 
+
+
+export async function fetchFutureFlights(airport, date) {
+  const response = await send(
+    `/api/flights/future?airport=${encodeURIComponent(airport)}&date=${encodeURIComponent(date)}`
+  );
+
+  if (!response.ok) {
+    let message = "Unable to retrieve future flight schedules.";
+    try {
+      const body = await response.json();
+      if (typeof body.detail === "string") message = body.detail;
+    } catch {
+      // Keep the fallback message for non-JSON error responses.
+    }
+    throw new Error(message);
+  }
+
+  const data = await response.json();
+  return Array.isArray(data) ? data : data.flights || data.data || [];
+}
+
 // The existing live endpoint is airport-based. It does not accept a date.
 export const LIVE_FLIGHTS_SUPPORT_DATE_FILTER = false;
 
