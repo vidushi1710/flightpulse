@@ -15,36 +15,10 @@ async function send(path, options) {
 export async function checkHealth() {
   try {
     const response = await fetch(`${API}/api/health`);
-    if (!response.ok) return null;
-    return await response.json();
+    return response.ok;
   } catch {
-    return null;
+    return false;
   }
-}
-
-export async function predictRoute(form) {
-  const response = await send("/api/flights/predict-route", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      origin: form.ORIGIN_AIRPORT,
-      destination: form.DESTINATION_AIRPORT,
-      date: form.DATE
-    })
-  });
-
-  if (!response.ok) {
-    let message = "The route prediction service returned an error.";
-    try {
-      const body = await response.json();
-      if (typeof body.detail === "string") message = body.detail;
-    } catch {
-      // Keep the fallback message for non-JSON error responses.
-    }
-    throw new Error(message);
-  }
-
-  return response.json();
 }
 
 export async function predictFlight(form) {
@@ -88,7 +62,8 @@ export async function fetchLiveFlights(airport, limit = 20) {
   return Array.isArray(data) ? data : data.flights || data.data || [];
 }
 
-
+// The existing live endpoint is airport-based. It does not accept a date.
+export const LIVE_FLIGHTS_SUPPORT_DATE_FILTER = false;
 
 // /api/airports is the supported-airport list used by the prediction model.
 const AIRPORTS_PATH = "/api/airports";
