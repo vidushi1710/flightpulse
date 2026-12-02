@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { fetchLiveFlights, fetchFutureFlights } from "../services/api";
 import { toISODate } from "../utils/dates";
 
@@ -9,8 +9,10 @@ export default function useLiveFlights(initialAirport = "JFK") {
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const requestIdRef = useRef(0);
 
   function setAirport(code) {
+    requestIdRef.current += 1;
     setAirportState(code);
     setFlights([]);
     setLoaded(false);
@@ -19,6 +21,7 @@ export default function useLiveFlights(initialAirport = "JFK") {
 
   async function load(code = airport, date = toISODate(new Date())) {
     if (!code) return;
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setLoaded(false);
     setError("");
@@ -27,16 +30,18 @@ export default function useLiveFlights(initialAirport = "JFK") {
       const records = date === toISODate(new Date())
         ? await fetchLiveFlights(code)
         : await fetchFutureFlights(code, date);
+      if (requestId !== requestIdRef.current) return [];
       setFlights(records);
       setLoaded(true);
       if (!records.length) setError("No scheduled flights were returned for this airport and date.");
       return records;
     } catch (err) {
+      if (requestId !== requestIdRef.current) return [];
       setFlights([]);
       setError(err.message);
       return [];
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }
 
