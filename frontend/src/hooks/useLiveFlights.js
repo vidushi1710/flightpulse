@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fetchLiveFlights } from "../services/api";
 
-// Legacy live-flight view, kept separate from route/date prediction.
+// Live flights are requested only after the user explicitly asks.
 export default function useLiveFlights(initialAirport = "JFK") {
   const [airport, setAirportState] = useState(initialAirport);
   const [flights, setFlights] = useState([]);
@@ -17,7 +17,7 @@ export default function useLiveFlights(initialAirport = "JFK") {
   }
 
   async function load(code = airport) {
-    if (!code) return [];
+    if (!code) return;
     setLoading(true);
     setLoaded(false);
     setError("");
