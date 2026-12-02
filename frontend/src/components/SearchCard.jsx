@@ -109,7 +109,7 @@ export default function SearchCard({
             <p>
               {historyCount === 0
                 ? "No predictions yet. Check a flight and it will appear here."
-                : `${historyCount} prediction${historyCount === 1 ? "" : "s"} currently returned by the database.`}
+                : `${historyCount} recent prediction record(s) returned by the database (up to 30).`}
               {" "}History is stored in the FlightPulse database.
             </p>
           </div>
