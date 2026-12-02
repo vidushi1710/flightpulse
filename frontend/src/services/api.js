@@ -1,7 +1,7 @@
 const API = "http://localhost:8080";
 
 const OFFLINE_MESSAGE =
-  "Cannot reach the backend on port 8080. Start Spring Boot and try again.";
+  "Cannot reach the FlightPulse FastAPI backend on port 8080. Start the backend and try again.";
 
 // fetch() throws a TypeError when the server is unreachable.
 async function send(path, options) {
@@ -42,7 +42,7 @@ export async function predictFlight(form) {
 
   if (!response.ok) {
     throw new Error(
-      "The prediction service returned an error. Check that the Spring Boot and Python services are running."
+      "The prediction service returned an error. Check that the FastAPI backend and database are running."
     );
   }
 
