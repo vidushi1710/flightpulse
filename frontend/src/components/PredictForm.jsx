@@ -1,53 +1,39 @@
 import { useMemo, useRef, useState } from "react";
 import { describeDate } from "../utils/dates";
-import { routeDistance } from "../utils/geo";
 import AirportSelect from "./AirportSelect";
 
-function readFlightValue(flight, keys) {
-  for (const key of keys) {
-    const value = flight?.[key];
-    if (value !== undefined && value !== null && value !== "") return value;
-  }
-  return "";
-}
-
-function flightTimes(flight) {
-  const departure = readFlightValue(flight, ["departure_local", "departure_time"]);
-  const arrival = readFlightValue(flight, ["arrival_local", "arrival_time"]);
-  return { departure, arrival };
+function formatFlightTime(value) {
+  if (!value) return "Unavailable";
+  return value.replace("T", " ").slice(0, 16);
 }
 
 export default function PredictForm({
   form,
   onFormChange,
-  onRouteChange,
   airports,
   airportLoading,
   live,
   onLoadFlights,
-  onSelectFlight,
   selectedFlight,
+  onSelectFlight,
   onSubmit,
   loading
 }) {
   const dateRef = useRef(null);
-  const [airport, setAirport] = useState(form.ORIGIN_AIRPORT || "ATL");
+  const [airport, setAirport] = useState("JFK");
   const date = describeDate(form.DATE);
   const flights = live?.flights || [];
 
   const matchingFlights = useMemo(() => {
     if (!form.DATE) return [];
-    // The current API does not filter by date. Only show actual flights whose
-    // returned scheduled departure date exactly matches the user's selection.
-    return flights.filter(flight => {
-      const timestamp = readFlightValue(flight, ["departure_local", "departure_time"]);
-      if (!timestamp) return false;
-      const parsed = new Date(timestamp);
-      if (Number.isNaN(parsed.getTime())) return false;
-      const localDate = timestamp.length >= 10 ? timestamp.slice(0, 10) : "";
-      return localDate === form.DATE;
-    });
-  }, [flights, form.DATE]);
+    // The current API has no date parameter. Filter only the actual records
+    // already returned by the live endpoint and never fabricate a match.
+    return flights.filter(flight =>
+      flight.origin === airport &&
+      typeof flight.departure_local === "string" &&
+      flight.departure_local.slice(0, 10) === form.DATE
+    );
+  }, [flights, form.DATE, airport]);
 
   function openDatePicker() {
     const input = dateRef.current;
@@ -65,14 +51,12 @@ export default function PredictForm({
 
   function searchFlights(event) {
     event.preventDefault();
-    onFormChange("ORIGIN_AIRPORT", airport);
     onLoadFlights(airport);
   }
 
   function submit(event) {
     event.preventDefault();
-    if (!selectedFlight) return;
-    onSubmit();
+    if (selectedFlight?.status === "predicted") onSubmit();
   }
 
   return (
@@ -87,6 +71,7 @@ export default function PredictForm({
               value={airport}
               onChange={code => {
                 setAirport(code);
+                live?.setAirport(code);
                 onSelectFlight(null);
               }}
               loading={airportLoading}
@@ -120,8 +105,8 @@ export default function PredictForm({
       </form>
 
       <div className="route-strip">
-        <span>Choose an airport and date, then select an available flight.</span>
-        <span className="form-note">The current live-flight API searches by airport only.</span>
+        <span>Choose an airport and date, then select a returned flight.</span>
+        <span className="form-note">Date filtering is limited to records returned by the current live-flight feed.</span>
       </div>
 
       {live?.error && <div className="message message-error" role="alert">{live.error}</div>}
@@ -135,37 +120,23 @@ export default function PredictForm({
           <p className="field-help">
             {matchingFlights.length
               ? `${matchingFlights.length} returned flight(s) match ${form.DATE}.`
-              : `No returned flight has a scheduled departure date of ${form.DATE}. The current endpoint cannot search other dates.`}
+              : `No returned flight has a scheduled departure date of ${form.DATE}. The current API searches live flights by airport and cannot retrieve schedules for arbitrary dates.`}
           </p>
         )}
         {matchingFlights.map((flight, index) => {
-          const times = flightTimes(flight);
-          const flightId = flight.flight_number || `${flight.origin}-${flight.destination}-${times.departure}-${index}`;
+          const flightId = flight.flight_number || `${flight.origin}-${flight.destination}-${flight.departure_local}-${index}`;
           const active = selectedFlight === flight;
           return (
             <button
               type="button"
               key={flightId}
               className={`available-flight ${active ? "selected" : ""}`}
-              onClick={() => {
-                const origin = flight.origin || airport;
-                const destination = flight.destination || "";
-                const airline = flight.airline || "";
-                const distance = Number(flight.distance_miles);
-                const dep = times.departure ? new Date(times.departure) : null;
-                const arr = times.arrival ? new Date(times.arrival) : null;
-                onRouteChange(origin, destination);
-                onFormChange("AIRLINE", airline);
-                if (dep && !Number.isNaN(dep.getTime())) onFormChange("DEP_HOUR", dep.getHours());
-                if (arr && !Number.isNaN(arr.getTime())) onFormChange("ARR_HOUR", arr.getHours());
-                if (Number.isFinite(distance) && distance > 0) onFormChange("DISTANCE", distance);
-                onSelectFlight(flight);
-              }}
+              onClick={() => onSelectFlight(flight)}
             >
               <strong>{flight.flight_number || "Flight number unavailable"}</strong>
-              <span>{flight.airline || "Airline unavailable"} · {flight.origin || airport} → {flight.destination || "Destination unavailable"}</span>
-              <span>Departure: {times.departure ? new Date(times.departure).toLocaleString() : "Unavailable"}</span>
-              <span>Arrival: {times.arrival ? new Date(times.arrival).toLocaleString() : "Unavailable"}</span>
+              <span>{flight.airline || "Airline unavailable"} · {flight.origin} → {flight.destination || "Destination unavailable"}</span>
+              <span>Departure: {formatFlightTime(flight.departure_local)}</span>
+              <span>Arrival: {formatFlightTime(flight.arrival_local)}</span>
               <span>Status: {flight.status || "Unavailable"}</span>
             </button>
           );
@@ -181,11 +152,9 @@ export default function PredictForm({
 
       <div className="route-strip">
         <span>
-          Route distance: <b>{routeDistance(form.ORIGIN_AIRPORT, form.DESTINATION_AIRPORT) || selectedFlight?.distance_miles || "Unavailable"}</b> miles
+          Selected route distance: <b>{selectedFlight?.distance_miles ?? "Unavailable"}</b> miles
         </span>
-        <span className="form-note">
-          Delay estimates use the existing LightGBM model trained on 2015 data.
-        </span>
+        <span className="form-note">The prediction uses the existing LightGBM model trained on 2015 data.</span>
       </div>
 
       <form onSubmit={submit}>
