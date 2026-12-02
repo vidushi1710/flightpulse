@@ -90,7 +90,7 @@ export default function SearchCard({
                 onChange={event => onLiveAirportChange(event.target.value)}
               >
                 {(airports || []).map(airport => (
-                  <option key={airport.code} value={airport.code}>{airport.code} · {airport.name}</option>
+                  <option key={airport.code} value={airport.code}>{airport.name ? `${airport.code} · ${airport.name}` : airport.code}</option>
                 ))}
               </select>
               {!airports?.length && <p className="field-help">{airportMessage || "Supported airports are unavailable until the backend responds."}</p>}
