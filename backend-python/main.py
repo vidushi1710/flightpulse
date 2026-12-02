@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 import os
 
 import psycopg2
@@ -146,6 +146,36 @@ def get_live_flights(
 
     return ml_api.live_flights(airport.upper(), limit)
 
+
+
+
+@app.get("/api/flights/future")
+def get_future_flights(
+    airport: str = Query(default="JFK", min_length=3, max_length=3),
+    flight_date: str = Query(..., alias="date"),
+):
+    if not airport.isalpha():
+        raise HTTPException(
+            status_code=400,
+            detail="Airport must be a three-letter IATA code.",
+        )
+
+    try:
+        selected_date = datetime.strptime(flight_date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Date must use YYYY-MM-DD format.",
+        )
+
+    today = datetime.now().date()
+    if selected_date <= today or selected_date > today + timedelta(days=10):
+        raise HTTPException(
+            status_code=400,
+            detail="Future schedule search is available from tomorrow through the next 10 days.",
+        )
+
+    return ml_api.future_flights(airport.upper(), flight_date)
 
 @app.get("/api/airports")
 def get_airports():
