@@ -88,7 +88,7 @@ function Shell() {
 
   function changeRoute(origin, destination) {
     const miles = routeDistance(origin, destination);
-    setSelectedFlight(null);
+    chooseFlight(null);
     setForm(previous => ({
       ...previous,
       ORIGIN_AIRPORT: origin,
