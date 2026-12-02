@@ -155,7 +155,7 @@ export default function AirportSelect({
 
           {options.map((option, index) => (
             <li
-              key={option.custom ? `custom-${option.code}` : option.code}
+              key={option.code}
               id={`${id}-option-${option.code}`}
               role="option"
               aria-selected={option.code === value}
@@ -168,7 +168,7 @@ export default function AirportSelect({
               <span className="airport-name">
                 {airportLabel(option)}
               </span>
-              {!option.custom && (option.city || option.state) && (
+              {(option.city || option.state) && (
                 <span className="airport-meta">
                   {[option.city, option.state].filter(Boolean).join(", ")}
                 </span>
