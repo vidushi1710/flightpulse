@@ -1,7 +1,7 @@
 const API = "http://localhost:8080";
 
 const OFFLINE_MESSAGE =
-  "Cannot reach the FlightPulse FastAPI backend on port 8080. Start the backend and try again.";
+  "Cannot reach the backend on port 8080. Start Spring Boot and try again.";
 
 // fetch() throws a TypeError when the server is unreachable.
 async function send(path, options) {
@@ -22,7 +22,7 @@ export async function checkHealth() {
 }
 
 export async function predictFlight(form) {
-  // Keep the existing FastAPI prediction contract unchanged.
+  // Send only the fields the backend expects, nothing extra from the UI.
   const body = {
     MONTH: Number(form.MONTH),
     DAY_OF_WEEK: Number(form.DAY_OF_WEEK),
@@ -42,7 +42,7 @@ export async function predictFlight(form) {
 
   if (!response.ok) {
     throw new Error(
-      "The prediction service returned an error. Check that the FastAPI backend and database are running."
+      "The prediction service returned an error. Check that the Spring Boot and Python services are running."
     );
   }
 
@@ -55,23 +55,22 @@ export async function fetchLiveFlights(airport, limit = 20) {
   );
 
   if (!response.ok) {
-    throw new Error("Unable to retrieve flights from the FastAPI backend.");
+    throw new Error("Unable to retrieve flights from the backend.");
   }
 
   const data = await response.json();
   return Array.isArray(data) ? data : data.flights || data.data || [];
 }
 
-// The existing live endpoint is airport-based. It does not accept a date.
-export const LIVE_FLIGHTS_SUPPORT_DATE_FILTER = false;
-
-// /api/airports is the supported-airport list used by the prediction model.
+// Where the backend is expected to list the airports the model supports.
+// If your backend uses a different path, change this one line.
 const AIRPORTS_PATH = "/api/airports";
 
 function readText(value) {
   return value === undefined || value === null ? "" : String(value).trim();
 }
 
+// First usable number among the given values, or null.
 function readNumber(min, max, ...values) {
   for (const value of values) {
     if (value === undefined || value === null || value === "") continue;
@@ -81,6 +80,8 @@ function readNumber(min, max, ...values) {
   return null;
 }
 
+// Accepts a few common field names, but never invents an airport:
+// anything without a valid 3-letter IATA code is skipped and counted.
 function normalizeAirport(item) {
   if (typeof item === "string") item = { code: item };
   if (!item || typeof item !== "object") return null;
@@ -97,7 +98,7 @@ function normalizeAirport(item) {
     city: readText(item.city ?? item.CITY),
     state: readText(item.state ?? item.STATE),
     lat: readNumber(-90, 90, item.latitude, item.LATITUDE, item.lat),
-    lng: readNumber(-180, 180, item.longitude, item.LONGITUDE, item.lng)
+    lng: readNumber(-180, 180, item.longitude, item.LONGITUDE, item.lng, item.lon)
   };
 }
 
@@ -105,7 +106,7 @@ export async function fetchSupportedAirports() {
   const response = await send(AIRPORTS_PATH);
 
   if (!response.ok) {
-    throw new Error("Unable to load the supported-airport list.");
+    throw new Error("The backend does not provide an airport list yet.");
   }
 
   const data = await response.json();
@@ -122,7 +123,7 @@ export async function fetchSupportedAirports() {
   );
 
   if (!airports.length) {
-    throw new Error("The backend returned no supported airports.");
+    throw new Error("The backend returned no airports with a valid IATA code.");
   }
 
   return { airports, skipped: records.length - airports.length };
