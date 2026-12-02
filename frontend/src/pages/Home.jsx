@@ -24,10 +24,11 @@ export default function Home({
   apiStatus,
   airports,
   airportLoading,
+  airportSource,
+  airportMessage,
   selectedFlight,
   onLoadFlights,
-  onSelectFlight,
-  onClearFlight
+  onSelectFlight
 }) {
   const navigate = useNavigate();
   const resultRef = useRef(null);
@@ -48,7 +49,7 @@ export default function Home({
     onPredict();
   }
 
-  function handleLoadLive() {
+  function handleSelectLiveFlight(flight) {\n    onSelectFlight(flight);\n    navigate("/predict");\n  }\n\n  function handleLoadLive() {
     live.load();
     liveRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -151,9 +152,9 @@ export default function Home({
               <span className="stat-sub">{airportLoading ? "Loading from backend" : "Returned by /api/airports"}</span>
             </div>
             <div className="stat">
-              <span className="stat-label">Predictions checked</span>
+              <span className="stat-label">Recent predictions</span>
               <span className="stat-value">{history.length}</span>
-              <span className="stat-sub">Records returned by database history</span>
+              <span className="stat-sub">Latest records returned (maximum 30)</span>
             </div>
             <div className="stat">
               <span className="stat-label">Model training data</span>
@@ -177,7 +178,7 @@ export default function Home({
                 onChange={event => live.setAirport(event.target.value)}
               >
                 {(airports || []).map(airport => (
-                  <option key={airport.code} value={airport.code}>{airport.code} · {airport.name}</option>
+                  <option key={airport.code} value={airport.code}>{airport.name ? `${airport.code} · ${airport.name}` : airport.code}</option>
                 ))}
               </select>
               <button className="button button-primary" onClick={handleLoadLive} disabled={live.loading}>
@@ -187,7 +188,7 @@ export default function Home({
               {live.flights.length > 0 && <Link className="inline-link" to="/flights">Open the full table</Link>}
             </div>
             {live.error && <div className="message message-error" role="alert">{live.error}</div>}
-            <FlightTable flights={live.flights} limit={6} onSelect={onSelectFlight} />
+            <FlightTable flights={live.flights} limit={6} onSelect={handleSelectLiveFlight} />
           </div>
         </section>
 
