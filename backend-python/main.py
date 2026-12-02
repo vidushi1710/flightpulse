@@ -92,7 +92,8 @@ def health():
             "status": "healthy",
             "service": "FastAPI",
             "database": "connected",
-            "model": "LightGBM"
+            "model": "LightGBM",
+            "route_date_model": "ready" if ml_api.ROUTE_DATE_MODEL_FILE.exists() else "training_required"
         }
 
     except Exception as error:
