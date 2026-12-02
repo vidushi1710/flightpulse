@@ -11,7 +11,6 @@ const TABS = [
 export default function SearchCard({
   form,
   onFormChange,
-  onRouteChange,
   onPredict,
   predicting,
   airports,
@@ -56,7 +55,6 @@ export default function SearchCard({
           <PredictForm
             form={form}
             onFormChange={onFormChange}
-            onRouteChange={onRouteChange}
             airports={airports}
             airportLoading={airportLoading}
             airportMessage={airportMessage}
