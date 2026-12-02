@@ -24,6 +24,7 @@ function Shell() {
   const [form, setForm] = useState(initialForm);
   const [history, setHistory] = useState([]);
   const [apiStatus, setApiStatus] = useState("checking");
+  const [routeModelStatus, setRouteModelStatus] = useState("checking");
   const [planeCursor, setPlaneCursor] = useState(
     () => localStorage.getItem(CURSOR_KEY) !== "off"
   );
@@ -42,7 +43,10 @@ function Shell() {
 
   const recheckApi = useCallback(async () => {
     setApiStatus("checking");
-    setApiStatus((await checkHealth()) ? "online" : "offline");
+    setRouteModelStatus("checking");
+    const health = await checkHealth();
+    setApiStatus(health ? "online" : "offline");
+    setRouteModelStatus(health?.route_date_model || "unavailable");
   }, []);
 
   useEffect(() => {
@@ -91,6 +95,7 @@ function Shell() {
               <Home
                 history={history}
                 apiStatus={apiStatus}
+                routeModelStatus={routeModelStatus}
                 airports={airportList.airports}
               />
             }
