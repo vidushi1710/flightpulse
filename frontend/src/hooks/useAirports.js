@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchSupportedAirports } from "../services/api";
-import { AIRPORTS, registerAirportCoordinates } from "../utils/geo";
+import { registerAirportCoordinates } from "../utils/geo";
 
-// Kept for the session, so the list loads once, however many components ask for it.
+// Keep the supported-airport list cached for the current app session.
 let cached = null;
 let pending = null;
 
@@ -24,8 +24,7 @@ function loadAirports() {
   return pending;
 }
 
-// Loads the backend's supported-airport list. If it is unavailable, falls back to
-// the short built-in sample list and says so, so the page still works.
+// Do not replace a failed backend response with a hardcoded sample airport list.
 export default function useAirports() {
   const [state, setState] = useState(() =>
     cached
@@ -45,15 +44,10 @@ export default function useAirports() {
       .catch(error => {
         if (!active) return;
         setState({
-          airports: AIRPORTS.map(airport => ({
-            code: airport.code,
-            name: airport.name,
-            city: "",
-            state: ""
-          })),
+          airports: [],
           skipped: 0,
-          source: "sample",
-          status: "ready",
+          source: "unavailable",
+          status: "error",
           message: error.message
         });
       });

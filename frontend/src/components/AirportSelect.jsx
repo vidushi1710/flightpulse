@@ -28,7 +28,6 @@ export default function AirportSelect({
   value,
   onChange,
   loading = false,
-  allowCustomCode = false,
   id = "airport-select"
 }) {
   const rootRef = useRef(null);
@@ -52,17 +51,7 @@ export default function AirportSelect({
 
   const shown = results.slice(0, MAX_OPTIONS);
 
-  // In sample mode, let people use any 3-letter code, as the old text box did.
-  const customCode =
-    allowCustomCode &&
-    /^[a-z]{3}$/i.test(query.trim()) &&
-    !airports.some(airport => airport.code.toLowerCase() === q)
-      ? query.trim().toUpperCase()
-      : null;
-
-  const options = customCode
-    ? [...shown, { code: customCode, name: "", city: "", state: "", custom: true }]
-    : shown;
+  const options = shown;
 
   function close() {
     setOpen(false);
@@ -166,7 +155,7 @@ export default function AirportSelect({
 
           {options.map((option, index) => (
             <li
-              key={option.custom ? `custom-${option.code}` : option.code}
+              key={option.code}
               id={`${id}-option-${option.code}`}
               role="option"
               aria-selected={option.code === value}
@@ -177,9 +166,9 @@ export default function AirportSelect({
               onClick={() => choose(option)}
             >
               <span className="airport-name">
-                {option.custom ? `Use “${option.code}” as the airport code` : airportLabel(option)}
+                {airportLabel(option)}
               </span>
-              {!option.custom && (option.city || option.state) && (
+              {(option.city || option.state) && (
                 <span className="airport-meta">
                   {[option.city, option.state].filter(Boolean).join(", ")}
                 </span>

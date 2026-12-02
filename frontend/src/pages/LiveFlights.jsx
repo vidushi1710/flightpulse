@@ -25,8 +25,7 @@ export default function LiveFlights({ live, onSelectFlight }) {
                 airports={airports}
                 value={live.airport}
                 onChange={live.setAirport}
-                loading={status === "loading"}
-                allowCustomCode={source === "sample"}
+                loading={status !== "ready" || !airports.length}
               />
 
               <button
@@ -52,10 +51,9 @@ export default function LiveFlights({ live, onSelectFlight }) {
               </p>
             )}
 
-            {source === "sample" && (
-              <div className="message message-warn" role="status">
-                {message} Showing a short sample list instead of every supported
-                airport. You can still type any 3-letter airport code.
+            {source === "unavailable" && (
+              <div className="message message-error" role="alert">
+                {message || "Supported airports are unavailable until the backend responds."}
               </div>
             )}
 
