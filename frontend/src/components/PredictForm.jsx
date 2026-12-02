@@ -178,7 +178,7 @@ export default function PredictForm({
         )}
 
         <span className="form-note">
-          The model uses default times of 08:00 departure and 11:00 arrival. The date sets the month and weekday.
+          Departure and arrival hours use internal defaults; no manual time entry is needed. The date sets the month and weekday.
         </span>
       </div>
 
