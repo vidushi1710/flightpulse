@@ -15,9 +15,10 @@ async function send(path, options) {
 export async function checkHealth() {
   try {
     const response = await fetch(`${API}/api/health`);
-    return response.ok;
+    if (!response.ok) return null;
+    return await response.json();
   } catch {
-    return false;
+    return null;
   }
 }
 
