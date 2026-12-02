@@ -8,18 +8,21 @@ export default function FlightHistory({ history, onClear }) {
     <>
       <PageHero
         title="Flight history"
-        subtitle="The 30 most recent delay predictions returned by the FlightPulse database."
-        chip="Stored in PostgreSQL · Latest 30 records"
+        subtitle="The delay predictions you have checked."
+        chip="Prediction history saved in PostgreSQL"
       />
+
       <div className="page-body">
         <div className="page page-overlap">
           <div className="panel">
             {history.length === 0 ? (
               <div className="empty-hero">
-                <span className="float-plane"><PlaneIcon size={64} /></span>
+                <span className="float-plane">
+                  <PlaneIcon size={64} />
+                </span>
                 <h3>No predictions yet</h3>
-                <p>Run a prediction and its saved record will appear here.</p>
-                <Link className="button button-primary" to="/">Check a flight</Link>
+                <p>Check a route and it will appear here.</p>
+                <Link className="button button-primary" to="/">Check a route</Link>
               </div>
             ) : (
               <>
@@ -30,6 +33,7 @@ export default function FlightHistory({ history, onClear }) {
                         <strong>{item.origin} to {item.destination}</strong>
                         <small>{item.airline} · {item.date}</small>
                       </div>
+
                       <div className="history-result">
                         <strong>{item.probability}%</strong>
                         <RiskBadge level={item.risk} />
@@ -37,9 +41,13 @@ export default function FlightHistory({ history, onClear }) {
                     </div>
                   ))}
                 </div>
-                <button className="link-action clear-button" onClick={() => {
-                  if (window.confirm("Clear all prediction history?")) onClear();
-                }}>
+
+                <button
+                  className="link-action clear-button"
+                  onClick={() => {
+                    if (window.confirm("Clear all prediction history?")) onClear();
+                  }}
+                >
                   Clear history
                 </button>
               </>
