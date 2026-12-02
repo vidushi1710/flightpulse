@@ -8,7 +8,7 @@ const API_LABELS = {
   offline: "Offline"
 };
 
-export default function Home({ history, apiStatus, airports }) {
+export default function Home({ history, apiStatus, routeModelStatus, airports }) {
   return (
     <div className="home-page">
       <header className="hero home-hero">
@@ -53,9 +53,11 @@ export default function Home({ history, apiStatus, airports }) {
               <span className="stat-sub">Latest records from PostgreSQL (maximum 30)</span>
             </div>
             <div className="stat">
-              <span className="stat-label">Historical training data</span>
-              <span className="stat-value">2015</span>
-              <span className="stat-sub">US DOT flight delay records</span>
+              <span className="stat-label">Route/date model</span>
+              <span className="stat-value">
+                {routeModelStatus === "ready" ? "Ready" : routeModelStatus === "training_required" ? "Training required" : "Checking"}
+              </span>
+              <span className="stat-sub">LightGBM · 2015 historical flight data</span>
             </div>
           </div>
         </section>
