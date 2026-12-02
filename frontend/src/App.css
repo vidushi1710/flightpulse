@@ -2013,3 +2013,20 @@ td.empty-state {
     grid-template-columns: 1fr;
   }
 }
+
+
+.route-model-setup {
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+
+.route-model-setup code {
+  display: block;
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 8px;
+  font-size: 13px;
+}
