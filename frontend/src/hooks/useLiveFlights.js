@@ -14,6 +14,7 @@ export default function useLiveFlights(initialAirport = "JFK") {
   function setAirport(code) {
     requestIdRef.current += 1;
     setAirportState(code);
+    setLoading(false);
     setFlights([]);
     setLoaded(false);
     setError("");
