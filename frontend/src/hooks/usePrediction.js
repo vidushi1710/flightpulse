@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { predictRoute } from "../services/api";
+import { predictFlight } from "../services/api";
 
 // Runs a delay prediction and remembers the latest result.
 export default function usePrediction(onSaved) {
@@ -14,22 +14,21 @@ export default function usePrediction(onSaved) {
       setResult(null);
 
       try {
-        const data = await predictRoute(form);
+        const data = await predictFlight(form);
         setResult({
           ...data,
           origin: form.ORIGIN_AIRPORT,
-          destination: form.DESTINATION_AIRPORT,
-          date: form.DATE
+          destination: form.DESTINATION_AIRPORT
         });
 
         onSaved?.({
           id: Date.now(),
           origin: form.ORIGIN_AIRPORT,
           destination: form.DESTINATION_AIRPORT,
-          airline: "Route/date estimate",
+          airline: form.AIRLINE,
           probability: data.delay_percentage,
           risk: data.risk_level,
-          date: form.DATE
+          date: new Date().toLocaleString()
         });
       } catch (err) {
         setError(err.message);
@@ -40,10 +39,5 @@ export default function usePrediction(onSaved) {
     [onSaved]
   );
 
-  const clear = useCallback(() => {
-    setResult(null);
-    setError("");
-  }, []);
-
-  return { result, loading, error, run, clear };
+  return { result, loading, error, run };
 }
