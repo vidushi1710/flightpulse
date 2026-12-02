@@ -367,11 +367,7 @@ def normalize_future_flight(flight, flight_date):
     return result
 
 
-@app.get("/future-flights")
-def future_flights(
-    departure_airport: str = Query(default="JFK", min_length=3, max_length=3),
-    flight_date: str = Query(..., alias="date"),
-):
+def future_flights(departure_airport, flight_date):
     if not departure_airport.isalpha():
         raise HTTPException(
             status_code=400,
