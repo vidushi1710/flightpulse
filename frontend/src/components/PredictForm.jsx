@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { describeDate } from "../utils/dates";
 import AirportSelect from "./AirportSelect";
 
@@ -24,6 +24,10 @@ export default function PredictForm({
   const [airport, setAirport] = useState("JFK");
   const date = describeDate(form.DATE);
   const flights = live?.flights || [];
+
+  useEffect(() => {
+    if (selectedFlight?.origin) setAirport(selectedFlight.origin);
+  }, [selectedFlight]);
 
   const matchingFlights = useMemo(() => {
     if (!form.DATE) return [];
