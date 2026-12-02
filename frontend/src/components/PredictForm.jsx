@@ -115,14 +115,14 @@ export default function PredictForm({
       </form>
 
       <div className="route-strip">
-        <span>Choose an airport and date, then select a returned flight.</span>
-        <span className="form-note">Date filtering is limited to records returned by the current live-flight feed.</span>
+        <span>Choose an airport and date, then select a flight returned by the live data service.</span>
+        <span className="form-note">Only prediction-ready flights returned by the live feed can be selected. The endpoint does not search complete schedules for arbitrary dates.</span>
       </div>
 
       {live?.error && <div className="message message-error" role="alert">{live.error}</div>}
 
       <section className="available-flight-section">
-        <h3>Available departing flights</h3>
+        <h3>Flights returned for this airport and date</h3>
         {!live?.loaded && !flights.length && (
           <p className="empty-state">Select an airport and date, then load live flights.</p>
         )}
@@ -147,7 +147,7 @@ export default function PredictForm({
               <span>{flight.airline || "Airline unavailable"} · {flight.origin} → {flight.destination || "Destination unavailable"}</span>
               <span>Departure: {formatFlightTime(flight.departure_local)}</span>
               <span>Arrival: {formatFlightTime(flight.arrival_local)}</span>
-              <span>Status: {flight.status || "Unavailable"}</span>
+              <span>Model eligibility: {flight.status === "predicted" ? "Ready for prediction" : "Not available"}</span>
             </button>
           );
         })}
