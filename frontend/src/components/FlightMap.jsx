@@ -20,7 +20,7 @@ function fitOptions() {
   const compact = window.innerWidth <= 720;
   return {
     paddingTopLeft: [40, compact ? 90 : 130],
-    paddingBottomRight: [40, compact ? 40 : 60]
+    paddingBottomRight: [40, compact ? 50 : 360]
   };
 }
 
@@ -107,7 +107,7 @@ export default function FlightMap({ origin, destination, onSelect }) {
         riseOnHover: true,
         keyboard: true
       })
-        .on("click", () => onSelectRef.current?.(airport.code))
+        .on("click", () => onSelectRef.current(airport.code))
         .addTo(group);
     });
   }, [origin, destination]);
