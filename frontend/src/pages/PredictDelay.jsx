@@ -4,60 +4,45 @@ import PredictForm from "../components/PredictForm";
 import PredictionResult from "../components/PredictionResult";
 
 export default function PredictDelay({
-  form,
-  onFormChange,
-  prediction,
-  onPredict,
-  airports,
-  airportLoading,
-  airportMessage,
-  routeModelStatus
+  form, onFormChange, prediction, onPredict,
+  airports, airportLoading, airportMessage, live, onLoadFlights, selectedFlight, onSelectFlight
 }) {
   return (
     <>
       <PageHero
-        title="Route delay prediction"
-        subtitle="Choose an origin, destination and travel date to estimate the route's historical delay risk."
-        chip="LightGBM · Historical US flight data · 2015"
+        title="Delay prediction"
+        subtitle="Select a departure airport and date, then choose an available flight."
+        chip="Experimental · LightGBM model trained on 2015 US flight data"
       />
-
       <div className="page-body">
-        <div className="page page-overlap route-prediction-page">
-          {routeModelStatus === "training_required" && (
-            <div className="message message-warn route-model-setup" role="status">
-              The route/date model has not been trained on this machine yet. In a terminal, run:
-              <code>cd ~/flightpulse/ml-service-python && python3 -m src.flightpulse.train_route_date_model</code>
-              Then restart the FastAPI backend and return here.
-            </div>
-          )}
+        <div className="page page-overlap">
           <div className="search-card search-card-page">
-            <div className="tab-panel route-date-panel">
+            <div className="tab-panel">
               <PredictForm
                 form={form}
                 onFormChange={onFormChange}
                 airports={airports}
                 airportLoading={airportLoading}
                 airportMessage={airportMessage}
+                live={live}
+                onLoadFlights={onLoadFlights}
+                selectedFlight={selectedFlight}
+                onSelectFlight={onSelectFlight}
                 onSubmit={onPredict}
                 loading={prediction.loading}
               />
             </div>
           </div>
-
-          <div className="route-prediction-result">
+          <div className="split">
             <PredictionResult prediction={prediction} showEmpty />
             <div className="panel note-panel">
-              <h3>What this estimate means</h3>
+              <h3>About this estimate</h3>
               <p>
-                FlightPulse estimates the chance of a departure delay of 15 minutes or more
-                for the selected route and date, using patterns learned from 2015 historical flights.
+                It comes from the existing LightGBM model trained on 2015 US flight
+                records. It is experimental and is not a live status or operational forecast.
               </p>
               <p>
-                It is a route-level estimate, not a prediction for a particular airline or scheduled flight.
-                It cannot account for weather, air traffic, or real-time operational changes.
-              </p>
-              <p>
-                <Link className="inline-link" to="/">Return to the home page</Link>.
+                Prefer the map? <Link className="inline-link" to="/">Return to the home page</Link>.
               </p>
             </div>
           </div>
