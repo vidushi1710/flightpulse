@@ -10,7 +10,8 @@ export default function PredictDelay({
   onPredict,
   airports,
   airportLoading,
-  airportMessage
+  airportMessage,
+  routeModelStatus
 }) {
   return (
     <>
@@ -22,6 +23,13 @@ export default function PredictDelay({
 
       <div className="page-body">
         <div className="page page-overlap route-prediction-page">
+          {routeModelStatus === "training_required" && (
+            <div className="message message-warn route-model-setup" role="status">
+              The route/date model has not been trained on this machine yet. In a terminal, run:
+              <code>cd ~/flightpulse/ml-service-python && python3 -m src.flightpulse.train_route_date_model</code>
+              Then restart the FastAPI backend and return here.
+            </div>
+          )}
           <div className="search-card search-card-page">
             <div className="tab-panel route-date-panel">
               <PredictForm
