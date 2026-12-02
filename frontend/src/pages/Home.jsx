@@ -215,7 +215,7 @@ export default function Home({
             <button type="button" className="feature" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
               <span className="feature-icon"><Plane size={22} aria-hidden="true" /></span>
               <strong>Route map</strong>
-              <span>Explore supported airports and route distances on the map.</span>
+              <span>Explore major US airport locations. Prediction airport choices come from the backend-supported list.</span>
             </button>
           </div>
         </section>
