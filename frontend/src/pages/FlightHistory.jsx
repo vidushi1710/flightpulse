@@ -8,8 +8,8 @@ export default function FlightHistory({ history, onClear }) {
     <>
       <PageHero
         title="Flight history"
-        subtitle="The 30 most recent route/date estimates saved in the FlightPulse database."
-        chip="Route/date estimates · Stored in PostgreSQL"
+        subtitle="The 30 most recent delay predictions returned by the FlightPulse database."
+        chip="Stored in PostgreSQL · Latest 30 records"
       />
       <div className="page-body">
         <div className="page page-overlap">
@@ -19,7 +19,7 @@ export default function FlightHistory({ history, onClear }) {
                 <span className="float-plane"><PlaneIcon size={64} /></span>
                 <h3>No predictions yet</h3>
                 <p>Run a prediction and its saved record will appear here.</p>
-                <Link className="button button-primary" to="/predict">Estimate a route</Link>
+                <Link className="button button-primary" to="/">Check a flight</Link>
               </div>
             ) : (
               <>
@@ -28,7 +28,7 @@ export default function FlightHistory({ history, onClear }) {
                     <div className="history-item" key={item.id}>
                       <div>
                         <strong>{item.origin} to {item.destination}</strong>
-                        <small>{item.date} · {item.airline || "Historical route estimate"}</small>
+                        <small>{item.airline} · {item.date}</small>
                       </div>
                       <div className="history-result">
                         <strong>{item.probability}%</strong>
