@@ -55,7 +55,7 @@ export default function Home({ history, apiStatus, routeModelStatus, airports })
             <div className="stat">
               <span className="stat-label">Route/date model</span>
               <span className="stat-value">
-                {routeModelStatus === "ready" ? "Ready" : routeModelStatus === "training_required" ? "Training required" : "Checking"}
+                {routeModelStatus === "ready" ? "Ready" : routeModelStatus === "training_required" ? "Training required" : routeModelStatus === "checking" ? "Checking" : "Unavailable"}
               </span>
               <span className="stat-sub">LightGBM · 2015 historical flight data</span>
             </div>
