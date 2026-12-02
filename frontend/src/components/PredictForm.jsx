@@ -12,6 +12,7 @@ export default function PredictForm({
   onFormChange,
   airports,
   airportLoading,
+  airportMessage,
   live,
   onLoadFlights,
   selectedFlight,
@@ -74,7 +75,7 @@ export default function PredictForm({
                 live?.setAirport(code);
                 onSelectFlight(null);
               }}
-              loading={airportLoading}
+              loading={airportLoading || !airports?.length}
             />
           </div>
 
@@ -99,7 +100,12 @@ export default function PredictForm({
             />
           </div>
         </div>
-        <button className="button button-primary" type="submit" disabled={!airport || live?.loading}>
+        {!airportLoading && !airports?.length && (
+          <div className="message message-error" role="alert">
+            {airportMessage || "The supported airport list is unavailable. Connect to the FlightPulse backend to continue."}
+          </div>
+        )}
+        <button className="button button-primary" type="submit" disabled={!airport || !airports?.length || live?.loading}>
           {live?.loading ? "Loading flights…" : "Find departing flights"}
         </button>
       </form>
