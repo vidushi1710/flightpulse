@@ -16,6 +16,7 @@ export default function SearchCard({
   predicting,
   airports,
   airportLoading,
+  airportMessage,
   live,
   onLoadFlights,
   selectedFlight,
@@ -58,6 +59,7 @@ export default function SearchCard({
             onRouteChange={onRouteChange}
             airports={airports}
             airportLoading={airportLoading}
+            airportMessage={airportMessage}
             live={live}
             onLoadFlights={onLoadFlights}
             selectedFlight={selectedFlight}
@@ -84,14 +86,16 @@ export default function SearchCard({
                 id="live-airport-home"
                 className="pick-input"
                 value={liveAirport}
+                disabled={!airports?.length || airportLoading}
                 onChange={event => onLiveAirportChange(event.target.value)}
               >
                 {(airports || []).map(airport => (
                   <option key={airport.code} value={airport.code}>{airport.code} · {airport.name}</option>
                 ))}
               </select>
+              {!airports?.length && <p className="field-help">{airportMessage || "Supported airports are unavailable until the backend responds."}</p>}
             </div>
-            <button type="button" className="button button-primary" onClick={onLoadLive} disabled={liveLoading}>
+            <button type="button" className="button button-primary" onClick={onLoadLive} disabled={liveLoading || !airports?.length}>
               {liveLoading ? "Loading…" : "Load live flights"}
             </button>
           </div>
