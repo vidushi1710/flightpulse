@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { fetchLiveFlights } from "../services/api";
+import { fetchLiveFlights, fetchFutureFlights } from "../services/api";
+import { toISODate } from "../utils/dates";
 
 // Live flights are requested only after the user explicitly asks.
 export default function useLiveFlights(initialAirport = "JFK") {
@@ -16,17 +17,19 @@ export default function useLiveFlights(initialAirport = "JFK") {
     setError("");
   }
 
-  async function load(code = airport) {
+  async function load(code = airport, date = toISODate(new Date())) {
     if (!code) return;
     setLoading(true);
     setLoaded(false);
     setError("");
 
     try {
-      const records = await fetchLiveFlights(code);
+      const records = date === toISODate(new Date())
+        ? await fetchLiveFlights(code)
+        : await fetchFutureFlights(code, date);
       setFlights(records);
       setLoaded(true);
-      if (!records.length) setError("No flights were returned for this airport.");
+      if (!records.length) setError("No scheduled flights were returned for this airport and date.");
       return records;
     } catch (err) {
       setFlights([]);
