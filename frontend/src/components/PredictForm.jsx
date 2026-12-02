@@ -115,66 +115,59 @@ export default function PredictForm({
       </form>
 
       <div className="route-strip">
-        <span>Choose an airport and date, then select a flight returned by the live data service.</span>
-        <span className="form-note">Only prediction-ready flights returned by the live feed can be selected. The endpoint does not search complete schedules for arbitrary dates.</span>
+        <span className="form-note">Live-feed results only; complete schedules for arbitrary dates are not available.</span>
       </div>
 
       {live?.error && <div className="message message-error" role="alert">{live.error}</div>}
 
-      <section className="available-flight-section">
-        <h3>Flights returned for this airport and date</h3>
-        {!live?.loaded && !flights.length && (
-          <p className="empty-state">Select an airport and date, then load live flights.</p>
-        )}
-        {live?.loaded && (
+      {live?.loaded && (
+        <section className="available-flight-section">
+          <h3>Flights returned for this airport and date</h3>
           <p className="field-help">
             {matchingFlights.length
               ? `${matchingFlights.length} returned flight(s) match ${form.DATE}.`
               : `No returned flight has a scheduled departure date of ${form.DATE}. The current API searches live flights by airport and cannot retrieve schedules for arbitrary dates.`}
           </p>
-        )}
-        {matchingFlights.map((flight, index) => {
-          const flightId = flight.flight_number || `${flight.origin}-${flight.destination}-${flight.departure_local}-${index}`;
-          const active = selectedFlight === flight;
-          return (
-            <button
-              type="button"
-              key={flightId}
-              className={`available-flight ${active ? "selected" : ""}`}
-              onClick={() => onSelectFlight(flight)}
-            >
-              <strong>{flight.flight_number || "Flight number unavailable"}</strong>
-              <span>{flight.airline || "Airline unavailable"} · {flight.origin} → {flight.destination || "Destination unavailable"}</span>
-              <span>Departure: {formatFlightTime(flight.departure_local)}</span>
-              <span>Arrival: {formatFlightTime(flight.arrival_local)}</span>
-              <span>Model eligibility: {flight.status === "predicted" ? "Ready for prediction" : "Not available"}</span>
-            </button>
-          );
-        })}
-      </section>
+          {matchingFlights.map((flight, index) => {
+            const flightId = flight.flight_number || `${flight.origin}-${flight.destination}-${flight.departure_local}-${index}`;
+            const active = selectedFlight === flight;
+            return (
+              <button
+                type="button"
+                key={flightId}
+                className={`available-flight ${active ? "selected" : ""}`}
+                onClick={() => onSelectFlight(flight)}
+              >
+                <strong>{flight.flight_number || "Flight number unavailable"}</strong>
+                <span>{flight.airline || "Airline unavailable"} · {flight.origin} → {flight.destination || "Destination unavailable"}</span>
+                <span>Departure: {formatFlightTime(flight.departure_local)}</span>
+                <span>Arrival: {formatFlightTime(flight.arrival_local)}</span>
+                <span>Model eligibility: {flight.status === "predicted" ? "Ready for prediction" : "Not available"}</span>
+              </button>
+            );
+          })}
+        </section>
+      )}
 
       {selectedFlight && (
         <div className="selected-flight-summary">
           <strong>Selected flight</strong>
           <span>{selectedFlight.flight_number || "Flight"} · {selectedFlight.origin} → {selectedFlight.destination}</span>
+          <span>Distance: {selectedFlight.distance_miles ?? "Unavailable"} miles</span>
+          <span>Prediction uses the LightGBM model trained on 2015 data</span>
         </div>
       )}
 
-      <div className="route-strip">
-        <span>
-          Selected route distance: <b>{selectedFlight?.distance_miles ?? "Unavailable"}</b> miles
-        </span>
-        <span className="form-note">The prediction uses the existing LightGBM model trained on 2015 data.</span>
-      </div>
-
-      <form onSubmit={submit}>
-        <button
-          className="search-submit"
-          disabled={loading || !selectedFlight || selectedFlight.status !== "predicted"}
-        >
-          {loading ? "Calculating…" : "Check delay risk"}
-        </button>
-      </form>
+      {selectedFlight && (
+        <form className="predict-actions" onSubmit={submit}>
+          <button
+            className="search-submit"
+            disabled={loading || selectedFlight.status !== "predicted"}
+          >
+            {loading ? "Calculating…" : "Check delay risk"}
+          </button>
+        </form>
+      )}
       {selectedFlight && selectedFlight.status !== "predicted" && (
         <div className="message message-warn" role="status">
           This flight does not have all the supported information required by the current prediction model.
