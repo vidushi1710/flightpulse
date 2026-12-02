@@ -187,12 +187,13 @@ export default function Home({
                   <option key={airport.code} value={airport.code}>{airport.name ? `${airport.code} · ${airport.name}` : airport.code}</option>
                 ))}
               </select>
-              <button className="button button-primary" onClick={handleLoadLive} disabled={live.loading}>
+              <button className="button button-primary" onClick={handleLoadLive} disabled={live.loading || !airports?.length}>
                 <Search size={15} aria-hidden="true" />
                 {live.loading ? "Loading…" : live.flights.length ? "Refresh" : "Get flights"}
               </button>
               {live.flights.length > 0 && <Link className="inline-link" to="/flights">Open the full table</Link>}
             </div>
+            {!airports?.length && <div className="message message-error" role="alert">{airportMessage || "Supported airports are unavailable until the backend responds."}</div>}
             {live.error && <div className="message message-error" role="alert">{live.error}</div>}
             <FlightTable flights={live.flights} limit={6} onSelect={handleSelectLiveFlight} />
           </div>
